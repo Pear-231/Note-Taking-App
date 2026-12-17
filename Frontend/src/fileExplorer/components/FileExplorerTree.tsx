@@ -3,6 +3,7 @@ import { useTree } from "@headless-tree/react";
 import { type Dispatch, Fragment, type SetStateAction, useEffect, useMemo, useRef, useState } from "react";
 import { FilesApi } from "../../api/filesApi";
 import type { FolderState } from "../../api/fileSystemApi";
+import { ExplorerToolbar } from "./ExplorerToolbar";
 import { ContextMenu, type MenuAction } from "./ContextMenu";
 import { FileExplorerTreeNode } from "../models/fileExplorerTreeNode";
 import { FileExplorerTreeBuilder } from "../fileExplorerTreeBuilder";
@@ -88,6 +89,13 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 		} catch (error) {
 			setMessage(error instanceof Error ? error.message : "File operation failed.");
 		}
+	}
+
+	function destination(id: string | null) {
+		if (!id) return null;
+		const item = tree.getItemInstance(id);
+		const parent = item.isFolder() ? id : item.getParent()?.getId();
+		return parent && parent !== FileExplorerTreeBuilder.rootNodeId ? parent : null;
 	}
 
 	function startCreate(parent: string | null, isFolder: boolean) {
@@ -178,6 +186,13 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 			if (id) tree.getItemInstance(id).setFocused();
 			setMenu({ x: event.clientX, y: event.clientY, id });
 		}}>
+			<ExplorerToolbar
+				create={isFolder => startCreate(destination(tree.getSelectedItems()[0]?.getId() ?? null), isFolder)}
+				collapse={() => {
+					setExpandedItems([FileExplorerTreeBuilder.rootNodeId]);
+					tree.setSelectedItems([]);
+					setEditing(null);
+				}} />
 			{message && <p role="alert">{message}</p>}
 			<details ref={details} open>
 				<summary title={folder.path}>{folder.path.split(/[\\/]/).filter(Boolean).pop()}</summary>

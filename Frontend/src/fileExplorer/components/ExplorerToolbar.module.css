@@ -1,0 +1,27 @@
+.toolbar {
+	position: absolute;
+	top: 5px;
+	right: 6px;
+	display: flex;
+	gap: 2px;
+}
+
+.toolbar button {
+	padding: 4px;
+	background: transparent;
+	color: var(--text);
+	border: 0;
+}
+
+.toolbar button:hover:enabled {
+	background: var(--selected);
+}
+
+.toolbar svg {
+	display: block;
+	width: 16px;
+	height: 16px;
+	fill: none;
+	stroke: currentColor;
+	stroke-linejoin: round;
+}

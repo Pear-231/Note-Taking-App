@@ -33,6 +33,11 @@ it("opens and closes the selected folder", async () => {
 	await user.click(open);
 	expect(await screen.findByRole("treeitem", { name: "Example.md" })).toBeTruthy();
 	expect(await screen.findByTitle(folder.path)).toBeTruthy();
+	await user.click(screen.getByRole("button", { name: "New Folder" }));
+	expect(screen.getByLabelText("New folder name")).toBe(document.activeElement);
+	await user.keyboard("{Escape}");
+	expect(screen.queryByLabelText("New folder name")).toBeNull();
+	await user.click(screen.getByRole("button", { name: "Collapse All" }));
 	await user.click(screen.getByText("File"));
 	await user.click(screen.getByRole("menuitem", { name: "Close Folder" }));
 	await waitFor(() => expect(screen.queryByTitle(folder.path)).toBeNull());
