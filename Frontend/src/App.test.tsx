@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
+import { watchFolder } from "./api/folderNotifications";
 import App from "./App";
+
+vi.mock("./api/folderNotifications", () => ({ watchFolder: vi.fn(() => () => {}) }));
 
 afterEach(() => {
 	cleanup();
@@ -47,6 +50,9 @@ it("refreshes the tree after an external change", async () => {
 	render(<App />);
 	await screen.findByText("Old.md");
 	revision++;
+	act(() => vi.mocked(watchFolder).mock.calls.at(-1)![0](
+		{ id: "1", path: "Notes", revision, isUnavailable: false }, ["root"]
+	));
 	await screen.findByText("New.md", {}, { timeout: 3000 });
 	expect(screen.queryByText("Old.md")).toBeNull();
 });

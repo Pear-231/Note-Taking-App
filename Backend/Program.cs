@@ -16,6 +16,8 @@ builder.Services.AddSingleton(new RecentFolders(Path.Combine(
     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Note-Taking-App", "folders.json")));
 builder.Services.AddSingleton<ActiveFolder>();
 builder.Services.AddSingleton<FileSystemService>();
+builder.Services.AddSignalR();
+builder.Services.AddHostedService<FolderNotifications>();
 builder.Services.AddSingleton<IFileDialogService, FileDialogService>();
 builder.Services.AddEndpointsApiExplorer();
 
@@ -63,6 +65,7 @@ app.UseHttpsRedirection();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<FolderHub>("/api/changes");
 
 app.MapGet("/api/health", () => Results.Ok());
 

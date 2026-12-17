@@ -1,17 +1,18 @@
 import { asyncDataLoaderFeature, hotkeysCoreFeature, selectionFeature } from "@headless-tree/core";
 import { useTree } from "@headless-tree/react";
-import { type Dispatch, type SetStateAction, useMemo, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useMemo, useState } from "react";
 import { FileExplorerTreeNode } from "../models/fileExplorerTreeNode";
 import { FileExplorerTreeBuilder } from "../fileExplorerTreeBuilder";
 import styles from "./FileExplorerTree.module.css";
 
-export function FileExplorerTree({ revision = 0 }: { revision?: number }) {
+export function FileExplorerTree({ revision = 0, parents }: { revision?: number; parents?: string[] | null }) {
 	const [expandedItems, setExpandedItems] = useState([FileExplorerTreeBuilder.rootNodeId]);
 
-	return <Tree key={revision} expandedItems={expandedItems} setExpandedItems={setExpandedItems} />;
+	return <Tree key={revision} parents={parents} expandedItems={expandedItems} setExpandedItems={setExpandedItems} />;
 }
 
 type TreeProps = {
+	parents?: string[] | null;
 	expandedItems: string[];
 	setExpandedItems: Dispatch<SetStateAction<string[]>>;
 };
@@ -31,7 +32,7 @@ function Tree(props: TreeProps) {
 	return <TreeItems {...props} onError={setError} />;
 }
 
-function TreeItems({ expandedItems, setExpandedItems, onError }: TreeProps & { onError: (message: string) => void }) {
+function TreeItems({ parents, expandedItems, setExpandedItems, onError }: TreeProps & { onError: (message: string) => void }) {
 	const fileExplorerTreeBuilder = useMemo(() => new FileExplorerTreeBuilder(), []);
 
 	const tree = useTree<FileExplorerTreeNode>({
@@ -55,6 +56,19 @@ function TreeItems({ expandedItems, setExpandedItems, onError }: TreeProps & { o
 		indent: 14,
 		features: [asyncDataLoaderFeature, selectionFeature, hotkeysCoreFeature],
 	});
+
+	useEffect(() => {
+		if (!parents) return;
+		for (const id of parents) {
+			fileExplorerTreeBuilder.refresh(id).then(async (children) => {
+				if (!children) return;
+				const nodes = await Promise.all(children.map(child => fileExplorerTreeBuilder.getNode(child)));
+				for (const node of nodes)
+					tree.getItemInstance(node.id).updateCachedData(node, true);
+				tree.getItemInstance(id).updateCachedChildrenIds(children);
+			}).catch((error) => onError(error.message));
+		}
+	}, [parents, tree, fileExplorerTreeBuilder, onError]);
 
 	return (
 		<div

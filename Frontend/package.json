@@ -13,6 +13,7 @@
 	"dependencies": {
 		"@headless-tree/core": "^1.6.3",
 		"@headless-tree/react": "^1.6.3",
+		"@microsoft/signalr": "^11.0.0",
 		"react": "^19.2.0",
 		"react-dom": "^19.2.0"
 	},

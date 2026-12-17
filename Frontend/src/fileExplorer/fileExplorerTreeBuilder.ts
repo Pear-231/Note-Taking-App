@@ -32,6 +32,14 @@ export class FileExplorerTreeBuilder {
 		return node;
 	}
 
+	public async refresh(nodeId: string) {
+		const pending = this.childrenByNodeId.get(nodeId);
+		if (!pending) return undefined;
+		if (!Array.isArray(pending)) await pending.catch(() => undefined);
+		this.childrenByNodeId.delete(nodeId);
+		return this.getChildren(nodeId);
+	}
+
 	public getChildren(nodeId: string): string[] | Promise<string[]> {
 		const cachedValue = this.childrenByNodeId.get(nodeId);
 		if (cachedValue) {

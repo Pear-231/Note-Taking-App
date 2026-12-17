@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { FileSystemApi, type FolderState } from "./api/fileSystemApi";
+import { watchFolder } from "./api/folderNotifications";
 import { ExplorerPanel } from "./ExplorerPanel";
 import { FileExplorerTree } from "./fileExplorer/components/FileExplorerTree";
 import { MainMenu } from "./MainMenu";
@@ -18,34 +19,41 @@ function App() {
 	const [error, setError] = useState("");
 	const [name, setName] = useState<string | null>(null);
 
+	const [parents, setParents] = useState<string[] | null>(null);
+	const [generation, setGeneration] = useState(0);
+
 	useEffect(() => {
-		if (busy) return;
 		let cancelled = false;
-		let timer: number;
+		let sequence = 0;
+		function apply(current: FolderState | null, changed: string[] | null) {
+			sequence++;
+			setConnectionError("");
+			setFolder(current);
+			setLoading(false);
+			setParents(changed);
+			if (!changed) setGeneration(value => value + 1);
+		}
+
 		async function refresh() {
+			const request = ++sequence;
 			try {
 				const current = await api.getCurrent();
-				if (cancelled) return;
-				setConnectionError("");
-				setFolder((previous) => previous?.id === current?.id
-					&& previous?.revision === current?.revision
-					&& previous?.isUnavailable === current?.isUnavailable ? previous : current);
+				if (!cancelled && request === sequence) apply(current, null);
 			} catch {
-				if (!cancelled) setConnectionError("Cannot refresh folders. Retrying…");
-			} finally {
 				if (!cancelled) {
+					setConnectionError("Cannot load folders.");
 					setLoading(false);
-					timer = window.setTimeout(refresh, 1000);
 				}
 			}
 		}
 
 		void refresh();
+		const stop = watchFolder(apply, refresh, () => setConnectionError("Connection lost. Reconnecting…"));
 		return () => {
 			cancelled = true;
-			window.clearTimeout(timer);
+			stop();
 		};
-	}, [busy]);
+	}, []);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -145,7 +153,7 @@ function App() {
 					{folder && !folder.isUnavailable && (
 						<details key={folder.id} open className={styles.root}>
 							<summary title={folder.path}>{title}</summary>
-							<FileExplorerTree revision={folder.revision} />
+							<FileExplorerTree revision={generation} parents={parents} />
 						</details>
 					)}
 				</ExplorerPanel>

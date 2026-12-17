@@ -12,6 +12,7 @@ namespace Backend.FileSystem
         private FileSystemWatcher? _watcher;
 
         private readonly RecentFolders? _recent;
+        public event Action<string>? Changed;
         public string? Warning { get; private set; }
         public IReadOnlyList<string> Recent => _recent?.Paths ?? [];
 
@@ -144,6 +145,7 @@ namespace Backend.FileSystem
                 _root = new DirectoryInfo(Path.TrimEndingDirectorySeparator(folder.FullName));
                 _state = new FolderState(Guid.NewGuid(), _root.FullName, 0);
                 Remember(_root.FullName);
+                Changed?.Invoke("*");
             }
         }
 
@@ -173,9 +175,28 @@ namespace Backend.FileSystem
         {
             lock (_lock)
             {
-                if (_watcher == sender && _state != null)
-                    _state = _state with { Revision = _state.Revision + 1 };
+                if (_watcher != sender || _state == null)
+                    return;
+
+                _state = _state with { Revision = _state.Revision + 1 };
+                if (args is FileSystemEventArgs change)
+                {
+                    NotifyParent(change.FullPath);
+                    if (change is RenamedEventArgs rename)
+                        NotifyParent(rename.OldFullPath);
+                }
+                else
+                    Changed?.Invoke("*");
             }
+        }
+
+        private void NotifyParent(string path)
+        {
+            var parent = Path.GetDirectoryName(path);
+            if (parent == _root?.FullName)
+                Changed?.Invoke("root");
+            else if (parent != null && _ids.TryGetValue(parent, out var id))
+                Changed?.Invoke(id.ToString());
         }
 
         public void Create(string parent, string name)
@@ -205,6 +226,7 @@ namespace Backend.FileSystem
                 _root = null;
                 _state = null;
                 Remember(null);
+                Changed?.Invoke("*");
             }
         }
     }

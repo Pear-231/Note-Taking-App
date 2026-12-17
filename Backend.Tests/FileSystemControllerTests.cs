@@ -19,10 +19,18 @@ namespace Backend.Tests
             public Task<string?> SelectFile() => throw new NotSupportedException();
         }
 
+        private sealed class TemporaryFolder : IDisposable
+        {
+            private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory();
+            public string Path => _folder.FullName;
+            public void Dispose() => _folder.Delete(true);
+        }
+
         [Test]
         public async Task OpeningRequiresExplicitRequestAndCancellationPreservesSelection()
         {
-            var dialogs = new Dialogs { Selection = Path.GetTempPath() };
+            using var temporary = new TemporaryFolder();
+            var dialogs = new Dialogs { Selection = temporary.Path };
             using var host = new WebApplicationFactory<TreeController>();
             using var factory = host.WithWebHostBuilder(builder =>
                 builder.ConfigureServices(services => services.AddSingleton(_ => new ActiveFolder()).AddSingleton<IFileDialogService>(dialogs)));

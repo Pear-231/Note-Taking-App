@@ -10,6 +10,7 @@ export default defineConfig({
 				target: "https://localhost:7248",
 				changeOrigin: true,
 				secure: false,
+				ws: true,
 			},
 		},
 	},
