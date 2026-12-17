@@ -1,8 +1,6 @@
-using System.Text;
-
 namespace Backend.FileSystem
 {
-    public record Document(Guid Id, string Name, string Path, string Relative, string Text, string Encoding, bool HasPreamble);
+    public record Document(Guid Id, string Name, string Path, string Relative, string Text, string Encoding, bool HasPreamble, string Revision);
 
     public class DocumentReader(ActiveFolder folder)
     {
@@ -17,15 +15,12 @@ namespace Backend.FileSystem
                     && !file.Extension.Equals(".txt", StringComparison.OrdinalIgnoreCase))
                     throw new IOException("Only Markdown and plain text files can be opened.");
 
-                using var reader = new StreamReader(file.FullName, new UTF8Encoding(false, true), true);
-                var text = reader.ReadToEnd();
-                if (text.Contains('\0'))
-                    throw new IOException("This file contains binary data.");
-
+                var bytes = File.ReadAllBytes(file.FullName);
+                var content = DocumentContent.Decode(bytes);
                 folder.Documents.Remember(file, root);
                 return new Document(folder.GetId(file), file.Name, file.FullName,
-                    Path.GetRelativePath(root.FullName, file.FullName), text, reader.CurrentEncoding.WebName,
-                    !reader.CurrentEncoding.Preamble.IsEmpty);
+                    Path.GetRelativePath(root.FullName, file.FullName), content.Text, content.Encoding,
+                    content.HasPreamble, DocumentContent.RevisionOf(bytes));
             });
 
         private static FileInfo Resolve(DirectoryInfo root, string? relative)

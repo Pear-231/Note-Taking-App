@@ -5,6 +5,23 @@ namespace Backend.Tests
 {
     public class DocumentReaderTests
     {
+        [Test]
+        public void RoundTripsSupportedEncodingsAndRevisions()
+        {
+            foreach (var encoding in new System.Text.Encoding[] {
+                new System.Text.UTF8Encoding(false), System.Text.Encoding.UTF8, System.Text.Encoding.Unicode,
+                System.Text.Encoding.BigEndianUnicode, System.Text.Encoding.UTF32, new System.Text.UTF32Encoding(true, true)
+            })
+            {
+                const string text = "Rōma\r\n";
+                byte[] bytes = [.. encoding.Preamble, .. encoding.GetBytes(text)];
+                var content = DocumentContent.Decode(bytes);
+                Assert.That(content.Text, Is.EqualTo(text));
+                Assert.That(content.Encode(), Is.EqualTo(bytes));
+                Assert.That(DocumentContent.RevisionOf(bytes), Is.Not.EqualTo(DocumentContent.RevisionOf([.. bytes, 1])));
+            }
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void RetainsUtf8PreambleAndLineEndings(bool preamble)
