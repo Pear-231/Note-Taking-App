@@ -127,6 +127,7 @@ it("creates a file inside the folder targeted by the context menu", async () => 
 	const request = vi.fn(async (url: string, options?: RequestInit) => {
 		if (url.endsWith("/recent")) return Response.json({ paths: [] });
 		if (url === "/api/filesystem") return Response.json({ id: "active", path: "Notes", revision: 0 });
+		if (url.includes("/document?")) return Response.json({ id: "new", name: "Rome.md", text: "", relative: "History/Rome.md", path: "Notes/History/Rome.md" });
 		if (options?.method === "POST") return Response.json("new");
 		return Response.json(url.includes("?") ? [] : [{ id: "history", name: "History", treeNodeType: "Folder", hasChildren: false }]);
 	});
@@ -137,4 +138,22 @@ it("creates a file inside the folder targeted by the context menu", async () => 
 	await user.type(screen.getByLabelText("New file name"), "Rome{Enter}");
 	await waitFor(() => expect(request).toHaveBeenCalledWith("/api/files/active/create",
 		expect.objectContaining({ body: JSON.stringify({ parentId: "history", name: "Rome", isFolder: false }) })));
+});
+
+it("opens files on a single click and reuses the tab on a second click", async () => {
+	const user = userEvent.setup();
+	const note = { id: "note", name: "Test.md", text: "# Text", relative: "Test.md", path: "Notes/Test.md" };
+	vi.stubGlobal("fetch", async (url: string) => {
+		if (url.endsWith("/recent")) return Response.json({ paths: [] });
+		if (url === "/api/filesystem") return Response.json({ id: "1", path: "Notes" });
+		if (url.includes("/document?")) return Response.json(note);
+		return Response.json([{ ...note, treeNodeType: "Note", hasChildren: false }]);
+	});
+
+	render(<App />);
+	const row = await screen.findByRole("treeitem", { name: "Test.md" });
+	await user.click(row);
+	await screen.findByDisplayValue("# Text");
+	await user.click(row);
+	expect(screen.getAllByRole("tab")).toHaveLength(1);
 });

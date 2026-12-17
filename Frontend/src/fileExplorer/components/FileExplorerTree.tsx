@@ -9,15 +9,19 @@ import { FileExplorerTreeNode } from "../models/fileExplorerTreeNode";
 import { FileExplorerTreeBuilder } from "../fileExplorerTreeBuilder";
 import styles from "./FileExplorerTree.module.css";
 
-export function FileExplorerTree({ folder, revision = 0, parents }: { folder?: FolderState; revision?: number; parents?: string[] | null }) {
-	const [expandedItems, setExpandedItems] = useState([FileExplorerTreeBuilder.rootNodeId]);
-
-	return <Tree folder={folder} key={revision} parents={parents} expandedItems={expandedItems} setExpandedItems={setExpandedItems} />;
-}
-
-type TreeProps = {
+type ExplorerProps = {
 	folder?: FolderState;
 	parents?: string[] | null;
+	onOpen?: (id: string, name: string) => void;
+};
+
+export function FileExplorerTree({ revision = 0, ...props }: ExplorerProps & { revision?: number }) {
+	const [expandedItems, setExpandedItems] = useState([FileExplorerTreeBuilder.rootNodeId]);
+
+	return <Tree {...props} key={revision} expandedItems={expandedItems} setExpandedItems={setExpandedItems} />;
+}
+
+type TreeProps = ExplorerProps & {
 	expandedItems: string[];
 	setExpandedItems: Dispatch<SetStateAction<string[]>>;
 };
@@ -37,7 +41,7 @@ function Tree(props: TreeProps) {
 	return <TreeItems {...props} onError={setError} />;
 }
 
-function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }: TreeProps & { onError: (message: string) => void }) {
+function TreeItems({ folder, onOpen, parents, expandedItems, setExpandedItems, onError }: TreeProps & { onError: (message: string) => void }) {
 	const fileExplorerTreeBuilder = useMemo(() => new FileExplorerTreeBuilder(), []);
 
 	const details = useRef<HTMLDetailsElement>(null);
@@ -56,6 +60,9 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 		),
 		setExpandedItems,
 		rootItemId: FileExplorerTreeBuilder.rootNodeId,
+		onPrimaryAction: item => {
+			if (!item.isFolder() && !item.isLoading()) onOpen?.(item.getId(), item.getItemName());
+		},
 		getItemName: (item) => item.getItemData().name,
 		isItemFolder: (item) => item.getId() === FileExplorerTreeBuilder.rootNodeId || item.getItemData().isFolder(),
 		createLoadingItemData: () => fileExplorerTreeBuilder.createLoadingNodeData(),
@@ -141,6 +148,7 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 						const id = editing.renameId
 							? await files.rename(editing.renameId, editing.name)
 							: await files.create(parent, editing.name, editing.isFolder);
+						if (!editing.isFolder && !editing.renameId) onOpen?.(id, editing.name);
 						tree.setSelectedItems([id]);
 						setEditing(null);
 					}).finally(() => setSaving(false));

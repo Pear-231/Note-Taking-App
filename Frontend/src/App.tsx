@@ -155,7 +155,8 @@ function App() {
 					{error && <p role="alert">{error}</p>}
 					{folder?.isUnavailable && <p role="alert">Folder unavailable. Waiting for it to return…</p>}
 					{folder && !folder.isUnavailable && (
-						<FileExplorerTree key={folder.id} folder={folder} revision={generation} parents={parents} />
+						<FileExplorerTree key={folder.id} folder={folder} revision={generation} parents={parents}
+							onOpen={(id, name) => manager.open(id, name)} />
 					)}
 				</ExplorerPanel>
 				<EditorArea manager={manager} />
