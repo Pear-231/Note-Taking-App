@@ -66,6 +66,7 @@ export class EditorManager {
 		if (tab.saving || !tab.loaded) return;
 		tab.saving = true;
 		tab.saveError = "";
+		tab.copyFailed = false;
 		this.notify();
 		try {
 			const data = await this.files.saveAs(tab.name, tab.content, this.tabs.map(item => item.path).filter(Boolean));
@@ -78,6 +79,7 @@ export class EditorManager {
 			copy.apply(data);
 			this.activate(copy);
 		} catch (error) {
+			tab.copyFailed = true;
 			tab.saveError = error instanceof Error ? error.message : "Could not save a copy.";
 			this.activate(tab);
 		} finally {
@@ -193,8 +195,9 @@ export class EditorManager {
 		}
 	}
 
-	public async reload(document: TextDocument) {
-		await document.load(this.files, document.relative || undefined);
+	public async reload(document: TextDocument, discard = false) {
+		if (discard && !window.confirm("Discard your edits and reload the file from disk?")) return;
+		await document.load(this.files, document.relative || undefined, discard);
 		const duplicate = this.tabs.find(tab => tab !== document && tab.id === document.id);
 		if (duplicate && this.tabs.includes(document)) {
 			const keep = duplicate.dirty ? duplicate : document;

@@ -93,3 +93,24 @@ it("acknowledges only the submitted draft, retains undo and checks the latest re
 	expect(doc.dirty).toBe(true);
 	expect(doc.body).toBe("ABC");
 });
+
+it("preserves newer edits and failed reads when explicitly reloading a conflict", async () => {
+	const files = new FilesApi("root");
+	const doc = new TextDocument("id", "A.md");
+	const original = { id: "id", name: "A.md", text: "A", path: "A.md", relative: "A.md", revision: "1" };
+	const external = { ...original, text: "External", revision: "2" };
+	doc.apply(original);
+	doc.edit("body", "Draft", 5, 5);
+	vi.spyOn(files, "read").mockRejectedValueOnce(new Error("Missing")).mockResolvedValue(external);
+	await doc.load(files, "A.md", true);
+	expect(doc.body).toBe("Draft");
+	const pending = doc.load(files, "A.md", true);
+	doc.edit("body", "Newer", 5, 5);
+	await pending;
+	expect(doc.body).toBe("Newer");
+	expect(doc.externalChange).toBe(true);
+	await doc.load(files, "A.md", true);
+	expect(doc.body).toBe("External");
+	expect(doc.dirty).toBe(false);
+	expect(doc.canUndo).toBe(false);
+});

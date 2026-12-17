@@ -154,3 +154,21 @@
 	background: var(--accent);
 	color: white;
 }
+
+.recovery {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 16px;
+	background: var(--panel);
+}
+
+.recovery span {
+	flex: 1 1 16rem;
+	overflow-wrap: anywhere;
+}
+
+.recovery button {
+	color: var(--text);
+}

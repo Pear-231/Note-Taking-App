@@ -14,6 +14,7 @@ export class TextDocument {
 	private savedBody = "";
 	public saving = false;
 	public saveError = "";
+	public copyFailed = false;
 	public conflictRevision?: string;
 	private original = "";
 	private readonly past: Snapshot[] = [];
@@ -113,6 +114,7 @@ export class TextDocument {
 		this.saving = true;
 		this.typing = undefined;
 		this.saveError = "";
+		this.copyFailed = false;
 		this.request++;
 		this.loading = false;
 		try {
@@ -138,12 +140,13 @@ export class TextDocument {
 		}
 	}
 
-	public async load(files: FilesApi, relative?: string) {
+	public async load(files: FilesApi, relative?: string, discard = false) {
+		const previous = discard ? this.text : undefined;
 		const request = ++this.request;
 		this.loading = true;
 		try {
 			const data = await files.read(this.id, relative);
-			if (request === this.request) this.apply(data);
+			if (request === this.request) this.apply(data, discard && this.text === previous);
 		} catch (error) {
 			if (request === this.request)
 				this.error = error instanceof Error ? error.message : "Could not read file.";
@@ -152,7 +155,7 @@ export class TextDocument {
 		}
 	}
 
-	public apply(data: DocumentData) {
+	public apply(data: DocumentData, discard = false) {
 		const markdown = data.name.toLowerCase().endsWith(".md");
 		const changed = !this.loaded || this.original !== data.text ||
 			markdown !== this.markdown;
@@ -162,13 +165,14 @@ export class TextDocument {
 		this.relative = data.relative;
 		this.error = "";
 		if (this.saving) return;
-		this.externalChange = (changed || this.revision !== (data.revision ?? "")) && this.dirty;
-		if (this.dirty) return;
+		this.externalChange = !discard && (changed || this.revision !== (data.revision ?? "")) && this.dirty;
+		if (this.dirty && !discard) return;
+		this.saveError = "";
 		this.revision = data.revision ?? "";
 		this.conflictRevision = undefined;
 		this.encoding = data.encoding ?? "utf-8";
 		this.hasPreamble = data.hasPreamble ?? false;
-		if (!changed) return;
+		if (!changed && !discard) return;
 		this.loaded = true;
 		this.markdown = markdown;
 		this.original = data.text;

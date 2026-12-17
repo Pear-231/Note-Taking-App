@@ -110,10 +110,22 @@ export function EditorArea({ manager, commands }: { manager: EditorManager; comm
 			{error && <p role="alert">{error} <button onClick={() => setError("")}>Dismiss</button></p>}
 			{active.error && <p role="alert">{active.error} <button onClick={() => manager.reload(active)}>Retry</button></p>}
 			{active.loading && <p role="status">Loading…</p>}
-			{active.externalChange && <p role="alert">File changed on disk. Your copy is still open.</p>}
+			{active.externalChange && <div className={styles.recovery} role="alert">
+				<span>File changed on disk. Your edits are still open.</span>
+				{active.conflictRevision && <button disabled={active.saving}
+					onClick={() => manager.save(active, active.conflictRevision)}>Overwrite</button>}
+				<button disabled={active.saving} onClick={() => manager.reload(active, true)}>Reload from Disk</button>
+				<button disabled={active.saving} onClick={() => manager.saveAs(active)}>Save As</button>
+			</div>}
 			{active.loaded && <SourceEditor key={active.id} changed={() => manager.edited(active)} document={active} commands={commands}
 				run={run} />}
-			{active.saveError && <p role="alert">{active.saveError}</p>}
+			{active.saveError && <div className={styles.recovery} role="alert">
+				<span>Could not save {active.name}. {active.saveError}</span>
+				<button disabled={active.saving} onClick={() => active.copyFailed
+					? manager.saveAs(active) : manager.save(active)}>Retry Save</button>
+				{!active.copyFailed && !active.externalChange &&
+					<button disabled={active.saving} onClick={() => manager.saveAs(active)}>Save As</button>}
+			</div>}
 			{manager.prompt && <SaveChangesDialog prompt={manager.prompt} />}
 			{manager.saving && <div className={styles.notice} role="status">Saving…</div>}
 		</section>
