@@ -108,3 +108,27 @@ it("keeps every tab open after a partial Save All on close and retries only unsa
 	expect(manager.documents).toHaveLength(0);
 	expect(save.mock.calls.map(([id]) => id)).toEqual(["A.md", "B.md", "B.md"]);
 });
+
+it("keeps a picked image in its original tab and undoes the whole reference", async () => {
+	const files = new FilesApi("root");
+	vi.spyOn(files, "read").mockImplementation(async id => ({
+		id, name: id + ".md", relative: id + ".md", path: "Notes/" + id + ".md", text: "Before",
+	}));
+	vi.spyOn(files, "insertImage").mockResolvedValueOnce(null)
+		.mockResolvedValueOnce({ url: "A.assets/Photo%20%5B1%5D.jpeg" });
+	const manager = new EditorManager(files);
+	manager.open("A", "A.md");
+	await vi.waitFor(() => expect(manager.active?.loaded).toBe(true));
+	const note = manager.active!;
+	await manager.insertImages(note);
+	expect(note.dirty).toBe(false);
+	const insert = manager.insertImages(note);
+	manager.open("B", "B.md");
+	await insert;
+	expect(manager.active?.name).toBe("B.md");
+	expect(note.body).toBe("![Photo \\[1\\]](A.assets/Photo%20%5B1%5D.jpeg)\nBefore");
+	note.undo();
+	expect(note.body).toBe("Before");
+	note.redo();
+	expect(note.body).toContain("A.assets/");
+});

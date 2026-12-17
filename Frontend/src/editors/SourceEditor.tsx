@@ -83,6 +83,19 @@ export function SourceEditor({ document, manager, commands, changed, run }: Prop
 		const value = element.value;
 		const start = element.selectionStart ?? 0;
 		const end = element.selectionEnd ?? start;
+		if (!cut && element instanceof SourceBody && document.canInsertImage && navigator.clipboard.read) {
+			const items = await navigator.clipboard.read();
+			for (const item of items) {
+				const format = item.types.find(type => ["image/png", "image/jpeg", "image/gif"].includes(type));
+				if (!format) continue;
+				const blob = await item.getType(format);
+				if (current() !== element || element.value !== value ||
+					element.selectionStart !== start || element.selectionEnd !== end) return;
+				await manager.insertImages(document, [new File([blob], "Image." + format.slice(6), { type: format })]);
+				body.current?.focus();
+				return;
+			}
+		}
 		const text = cut ? "" : await navigator.clipboard.readText();
 		if (cut) await navigator.clipboard.writeText(value.slice(start, end));
 		if (current() !== element || element.value !== value ||

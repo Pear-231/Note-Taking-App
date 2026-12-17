@@ -1,6 +1,6 @@
-import { appendText, findSource, source } from "./editorTest";
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { appendText, findSource, source } from "./editorTest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { FilesApi } from "../api/filesApi";
@@ -112,4 +112,14 @@ it("restores the edited field with per-tab undo and redo after switching", async
 	expect(screen.queryByDisplayValue("Rome")).toBeNull();
 	await user.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
 	expect(screen.getByDisplayValue("Rome")).toBeTruthy();
+});
+
+it("previews local images only and lets the writer repair an outdated folder name", async () => {
+	const user = setup();
+	appendText(await findSource("Second"), "\n![a](Old.assets/test.gif)\n![b](https://example.org/b.jpg)\n![c](c.webp)\n`![d](d.jpg)`");
+	const image = screen.getByRole("img");
+	expect(image.getAttribute("src")).toContain("relative=Old.assets%2Ftest.gif");
+	fireEvent.error(image);
+	await user.click(screen.getByRole("button", { name: "Use Rome.assets/test.gif" }));
+	expect(screen.getByRole("img").getAttribute("src")).toContain("relative=Rome.assets%2Ftest.gif");
 });

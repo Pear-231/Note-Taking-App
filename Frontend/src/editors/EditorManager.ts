@@ -84,7 +84,7 @@ export class EditorManager {
 				const result = await this.files.insertImage(id, image);
 				if (!result) continue;
 				const name = decodeURIComponent(result.url.split("/").pop()!)
-					.replace(/\.[^.]+$/, "").replace(/[[\]\\]/g, "\\	public async saveAs");
+					.replace(/\.[^.]+$/, "").replace(/[[\]\\]/g, character => "\\" + character);
 				links.push(`![${name}](${result.url})`);
 			}
 		} finally {
