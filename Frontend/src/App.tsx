@@ -143,7 +143,7 @@ function App() {
 				<img src="/notes.svg" width="18" height="18" alt="" />
 				<MainMenu commands={commands} menus={{
 					File: ["New File", folder ? "New Folder" : create, open, ...openRecent, "Close Tab", "Close All", close],
-					Edit: ["Cut", "Copy", "Paste", "Rename", "Delete", copyFolder],
+					Edit: ["Undo", "Redo", "Cut", "Copy", "Paste", "Select All", "Rename", "Delete", copyFolder],
 					View: [toggle, "Collapse All"],
 				}} />
 				<span className={styles.title}>{title ? `${title} — Notes` : "Notes"}</span>

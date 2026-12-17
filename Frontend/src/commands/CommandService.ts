@@ -2,6 +2,7 @@ import type { Command } from "./Command";
 
 export class CommandService {
 	private readonly commands = new Map<string, Command>();
+	private editor: Command[] = [];
 	private readonly listeners = new Set<() => void>();
 	private readonly targets = new Map<Command, string>();
 	private revision = 0;
@@ -22,14 +23,23 @@ export class CommandService {
 		return () => {
 			for (const command of commands) {
 				this.targets.delete(command);
-				if (this.get(command.label) === command) this.commands.delete(command.label);
+				if (this.commands.get(command.label) === command) this.commands.delete(command.label);
 			}
 			this.notify();
 		};
 	}
 
+	public registerEditor(commands: Command[]) {
+		this.editor = commands;
+		this.notify();
+		return () => {
+			if (this.editor === commands) this.editor = [];
+			this.notify();
+		};
+	}
+
 	public get(label: string) {
-		return this.commands.get(label);
+		return this.editor.find(command => command.label === label) ?? this.commands.get(label);
 	}
 
 	public run(label: string) {
@@ -39,7 +49,7 @@ export class CommandService {
 	public handleShortcut(event: KeyboardEvent) {
 		if (event.defaultPrevented || event.isComposing || event.repeat) return;
 		const target = event.target;
-		if (target instanceof HTMLElement) {
+		if (target instanceof HTMLElement && !target.hasAttribute("data-source")) {
 			if (target.closest("input, [contenteditable], [role=menu]")) return;
 			if (target instanceof HTMLTextAreaElement && !target.readOnly) return;
 		}
@@ -51,7 +61,7 @@ export class CommandService {
 		].filter(Boolean).join("+");
 
 		for (const command of this.commands.values()) {
-			if (command.disabled || command.shortcut !== shortcut) continue;
+			if (command !== this.get(command.label) || command.disabled || command.shortcut !== shortcut) continue;
 			const selector = this.targets.get(command);
 			if (selector && !(target instanceof HTMLElement && target.closest(selector))) return;
 			if (target instanceof HTMLTextAreaElement && shortcut === "Ctrl+C") return;

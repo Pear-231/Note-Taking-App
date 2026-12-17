@@ -106,7 +106,7 @@ export function EditorArea({ manager, commands }: { manager: EditorManager; comm
 			{active.loading && <p role="status">Loading…</p>}
 			{active.externalChange && <p role="alert">File changed on disk. Your copy is still open.</p>}
 			{active.loaded && <SourceEditor key={active.id} changed={() => manager.edited(active)} document={active} commands={commands}
-				copy={text => run(() => navigator.clipboard.writeText(text))} />}
+				run={run} />}
 			{manager.hasChanges && <div className={styles.notice} role="status">Unsaved changes · Saving is not available yet</div>}
 		</section>
 	);
