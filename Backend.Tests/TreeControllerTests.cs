@@ -1,6 +1,5 @@
 using Backend.Controllers;
-using Backend.Data;
-using Backend.Data.Entities;
+using Backend.FileSystem;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
@@ -11,16 +10,17 @@ namespace Backend.Tests
 {
     public class TreeControllerTests
     {
-        private readonly Folder _folder = new() { Name = "Projects" };
-        private readonly Folder _emptyFolder = new() { Name = "Empty" };
-        private readonly Folder _childFolder = new() { Name = "Research" };
-        private readonly Folder _parentFolder = new() { Name = "Archive" };
-        private readonly Note _note = new() { Name = "Draft" };
+        private DirectoryInfo _root = null!;
+        private Node _folder = null!;
+        private Node _emptyFolder = null!;
+        private Node _childFolder = null!;
+        private Node _parentFolder = null!;
+        private Node _note = null!;
         private WebApplicationFactory<TreeController> _factory = null!;
         private HttpClient _client = null!;
 
         [OneTimeSetUp]
-        public void SetUp()
+        public async Task SetUp()
         {
             _factory = new WebApplicationFactory<TreeController>();
             _client = _factory.CreateClient(new WebApplicationFactoryClientOptions
@@ -29,17 +29,24 @@ namespace Backend.Tests
                 AllowAutoRedirect = false
             });
 
-            using var scope = _factory.Services.CreateScope();
-            var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            Assert.That(context.Database.ProviderName, Is.EqualTo("Microsoft.EntityFrameworkCore.InMemory"));
-            context.Database.EnsureDeleted();
-            _folder.Folders.Add(_parentFolder);
-            _parentFolder.Folders.Add(_childFolder);
-            _folder.Notes.Add(_note);
-            _childFolder.Notes.Add(new Note { Name = "Details" });
-            context.Folders.AddRange(_folder, _emptyFolder);
-            context.Notes.AddRange(new Note { Name = "Ideas" }, new Note { Name = "Agenda" });
-            context.SaveChanges();
+            _root = Directory.CreateTempSubdirectory();
+            var projects = _root.CreateSubdirectory("Projects");
+            _root.CreateSubdirectory("Empty");
+            var research = projects.CreateSubdirectory("Archive").CreateSubdirectory("Research");
+            File.WriteAllText(Path.Combine(research.FullName, "Details.md"), "");
+            File.WriteAllText(Path.Combine(projects.FullName, "Draft.md"), "");
+            File.WriteAllText(Path.Combine(_root.FullName, "Ideas.md"), "");
+            File.WriteAllText(Path.Combine(_root.FullName, "Agenda.md"), "");
+            _factory.Services.GetRequiredService<ActiveFolder>().Open(_root.FullName);
+
+            var root = await _client.GetFromJsonAsync<Node[]>("/api/tree/nodes/children");
+            _folder = root!.Single(node => node.Name == "Projects");
+            _emptyFolder = root!.Single(node => node.Name == "Empty");
+            var children = await _client.GetFromJsonAsync<Node[]>($"/api/tree/nodes/children?parentId={_folder.Id}");
+            _parentFolder = children!.Single(node => node.Name == "Archive");
+            _note = children!.Single(node => node.Name == "Draft.md");
+            var archive = await _client.GetFromJsonAsync<Node[]>($"/api/tree/nodes/children?parentId={_parentFolder.Id}");
+            _childFolder = archive!.Single();
         }
 
         [OneTimeTearDown]
@@ -47,6 +54,7 @@ namespace Backend.Tests
         {
             _client.Dispose();
             _factory.Dispose();
+            _root.Delete(true);
         }
 
         [Test]
@@ -54,7 +62,7 @@ namespace Backend.Tests
         {
             var nodes = await _client.GetFromJsonAsync<Node[]>("/api/tree/nodes/children");
 
-            Assert.That(nodes!.Select(node => node.Name), Is.EqualTo(new[] { "Empty", "Projects", "Agenda", "Ideas" }));
+            Assert.That(nodes!.Select(node => node.Name), Is.EqualTo(new[] { "Empty", "Projects", "Agenda.md", "Ideas.md" }));
         }
 
         [Test]
@@ -65,7 +73,7 @@ namespace Backend.Tests
             Assert.That(nodes, Is.EqualTo(new[]
             {
                 new Node(_parentFolder.Id, "Archive", "Folder", true),
-                new Node(_note.Id, "Draft", "Note", false)
+                new Node(_note.Id, "Draft.md", "Note", false)
             }));
         }
 
@@ -104,7 +112,7 @@ namespace Backend.Tests
 
             Assert.That(folder, Is.EqualTo(new Node(_childFolder.Id, "Research", "Folder", true)));
             Assert.That(empty, Is.EqualTo(new Node(_emptyFolder.Id, "Empty", "Folder", false)));
-            Assert.That(note, Is.EqualTo(new Node(_note.Id, "Draft", "Note", false)));
+            Assert.That(note, Is.EqualTo(new Node(_note.Id, "Draft.md", "Note", false)));
         }
 
         [Test]
