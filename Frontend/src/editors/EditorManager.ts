@@ -1,4 +1,5 @@
 import { FilesApi } from "../api/filesApi";
+import type { FileChange } from "../api/folderNotifications";
 import { TextDocument } from "./TextDocument";
 
 export class EditorManager {
@@ -41,8 +42,31 @@ export class EditorManager {
 		void this.reload(document);
 	}
 
+	public synchronise(changes?: FileChange[]) {
+		for (const tab of this.tabs) {
+			let affected = !changes;
+			for (const { previous, relative } of changes ?? []) {
+				const path = previous ?? relative;
+				if (tab.relative === path || tab.relative.startsWith(path + "\\") || tab.relative.startsWith(path + "/")) {
+					affected = true;
+					if (previous) {
+						tab.relative = relative + tab.relative.slice(previous.length);
+						tab.name = tab.relative.split(/[\\/]/).pop()!;
+						tab.path = "";
+					}
+				}
+			}
+			if (affected) void this.reload(tab);
+		}
+	}
+
 	public async reload(document: TextDocument) {
-		await document.load(this.files);
+		await document.load(this.files, document.relative || undefined);
+		const duplicate = this.tabs.find(tab => tab !== document && tab.id === document.id);
+		if (duplicate && this.tabs.includes(document)) {
+			if (this.active === duplicate) this.activate(document);
+			this.close(duplicate);
+		}
 		if (this.tabs.includes(document)) this.notify();
 	}
 

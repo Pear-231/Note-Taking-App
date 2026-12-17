@@ -2,6 +2,8 @@ namespace Backend.FileSystem
 {
     public record FolderState(Guid Id, string Path, long Revision, bool IsUnavailable = false);
 
+    public record FileChange(Guid RootId, string Relative, string? Previous);
+
     public class ActiveFolder : IDisposable
     {
         private readonly Lock _lock = new();
@@ -12,7 +14,7 @@ namespace Backend.FileSystem
         private FileSystemWatcher? _watcher;
 
         private readonly RecentFolders? _recent;
-        public event Action<string>? Changed;
+        public event Action<string?, FileChange?>? Changed;
         public string? Warning { get; private set; }
         public IReadOnlyList<string> Recent => _recent?.Paths ?? [];
 
@@ -166,7 +168,7 @@ namespace Backend.FileSystem
                 _root = new DirectoryInfo(Path.TrimEndingDirectorySeparator(folder.FullName));
                 _state = new FolderState(Guid.NewGuid(), _root.FullName, 0);
                 Remember(_root.FullName);
-                Changed?.Invoke("*");
+                Changed?.Invoke("*", null);
             }
         }
 
@@ -206,12 +208,12 @@ namespace Backend.FileSystem
                         Forget(change.FullPath);
                     if (change is RenamedEventArgs moved)
                         Forget(moved.OldFullPath);
-                    NotifyParent(change.FullPath);
+                    NotifyParent(change.FullPath, new FileChange(_state.Id, change.Name!, (change as RenamedEventArgs)?.OldName));
                     if (change is RenamedEventArgs rename)
                         NotifyParent(rename.OldFullPath);
                 }
                 else
-                    Changed?.Invoke("*");
+                    Changed?.Invoke("*", null);
             }
         }
 
@@ -226,13 +228,15 @@ namespace Backend.FileSystem
             }
         }
 
-        private void NotifyParent(string path)
+        private void NotifyParent(string path, FileChange? change = null)
         {
             var parent = Path.GetDirectoryName(path);
             if (parent == _root?.FullName)
-                Changed?.Invoke("root");
+                Changed?.Invoke("root", change);
             else if (parent != null && _ids.TryGetValue(parent, out var id))
-                Changed?.Invoke(id.ToString());
+                Changed?.Invoke(id.ToString(), change);
+            else if (change != null)
+                Changed?.Invoke(null, change);
         }
 
         public void Create(string parent, string name)
@@ -262,7 +266,7 @@ namespace Backend.FileSystem
                 _root = null;
                 _state = null;
                 Remember(null);
-                Changed?.Invoke("*");
+                Changed?.Invoke("*", null);
             }
         }
     }

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { FileSystemApi, type FolderState } from "./api/fileSystemApi";
-import { watchFolder } from "./api/folderNotifications";
+import { watchFolder, type FileChange } from "./api/folderNotifications";
 import { FilesApi } from "./api/filesApi";
 import { EditorArea } from "./editors/EditorArea";
 import { EditorManager } from "./editors/EditorManager";
@@ -24,12 +24,16 @@ function App() {
 	const [name, setName] = useState<string | null>(null);
 
 	const [parents, setParents] = useState<string[] | null>(null);
+	const synchronise = useEffectEvent((current: FolderState | null, changes?: FileChange[]) => {
+		if (current && current.id === folder?.id) manager.synchronise(changes);
+	});
 	const [generation, setGeneration] = useState(0);
 
 	useEffect(() => {
 		let cancelled = false;
 		let sequence = 0;
-		function apply(current: FolderState | null, changed: string[] | null) {
+		function apply(current: FolderState | null, changed: string[] | null, changes?: FileChange[]) {
+			synchronise(current, changed ? changes : undefined);
 			sequence++;
 			setConnectionError("");
 			setFolder(current);

@@ -1,8 +1,10 @@
 import { HubConnectionBuilder } from "@microsoft/signalr";
 import type { FolderState } from "./fileSystemApi";
 
+export type FileChange = { relative: string; previous?: string | null };
+
 export function watchFolder(
-	changed: (folder: FolderState | null, parents: string[] | null) => void,
+	changed: (folder: FolderState | null, parents: string[] | null, changes?: FileChange[]) => void,
 	refresh: () => void,
 	disconnected: () => void
 ) {

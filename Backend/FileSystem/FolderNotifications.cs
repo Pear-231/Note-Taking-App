@@ -7,7 +7,7 @@ namespace Backend.FileSystem
 
     public class FolderNotifications(ActiveFolder folder, IHubContext<FolderHub> hub) : BackgroundService
     {
-        private readonly Channel<string> _changes = Channel.CreateUnbounded<string>();
+        private readonly Channel<(string? Parent, FileChange? File)> _changes = Channel.CreateUnbounded<(string?, FileChange?)>();
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
@@ -18,17 +18,23 @@ namespace Backend.FileSystem
                 {
                     await Task.Delay(300, stoppingToken);
                     var parents = new HashSet<string>();
-                    while (_changes.Reader.TryRead(out var parent))
-                        parents.Add(parent);
+                    var changes = new List<FileChange>();
+                    while (_changes.Reader.TryRead(out var change))
+                    {
+                        if (change.Parent != null)
+                            parents.Add(change.Parent);
+                        if (change.File != null)
+                            changes.Add(change.File);
+                    }
 
                     var current = folder.Current;
                     await hub.Clients.All.SendAsync("FolderChanged", current,
-                        parents.Contains("*") ? null : parents, stoppingToken);
+                        parents.Contains("*") ? null : parents, changes.Where(change => change.RootId == current?.Id).ToArray(), stoppingToken);
 
                     if (current?.IsUnavailable == true)
                     {
                         await Task.Delay(1000, stoppingToken);
-                        Queue("*");
+                        Queue("*", null);
                     }
                 }
             }
@@ -38,6 +44,6 @@ namespace Backend.FileSystem
             }
         }
 
-        private void Queue(string parent) => _changes.Writer.TryWrite(parent);
+        private void Queue(string? parent, FileChange? file) => _changes.Writer.TryWrite((parent, file));
     }
 }
