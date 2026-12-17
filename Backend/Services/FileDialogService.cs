@@ -7,7 +7,7 @@ namespace Backend.Services
     public interface IFileDialogService
     {
         Task<string?> SelectFolder(string description);
-        Task<string?> SelectFile();
+        Task<string[]> SelectFiles();
         Task<string?> SaveFile(string name);
     }
 
@@ -20,10 +20,17 @@ namespace Backend.Services
             return dialog.ShowDialog() == DialogResult.OK ? dialog.SelectedPath : null;
         });
 
-        public Task<string?> SelectFile() => Show(() =>
+        public Task<string[]> SelectFiles() => Show<string[]>(() =>
         {
-            using var dialog = new OpenFileDialog { Filter = "Markdown files (*.md)|*.md|All files (*.*)|*.*" };
-            return dialog.ShowDialog() == DialogResult.OK ? dialog.FileName : null;
+            using var dialog = new OpenFileDialog
+            {
+                Title = "Add files",
+                Filter = "All files (*.*)|*.*",
+                Multiselect = true,
+                DereferenceLinks = false,
+                RestoreDirectory = true
+            };
+            return dialog.ShowDialog() == DialogResult.OK ? dialog.FileNames : [];
         });
 
         public Task<string?> SaveFile(string name) => Show(() =>
@@ -39,9 +46,9 @@ namespace Backend.Services
             return dialog.ShowDialog() == DialogResult.OK ? dialog.FileName : null;
         });
 
-        private static Task<string?> Show(Func<string?> select)
+        private static Task<T> Show<T>(Func<T> select)
         {
-            var result = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var result = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
             var thread = new Thread(() =>
             {
                 try
@@ -60,7 +67,7 @@ namespace Backend.Services
 #else
         public Task<string?> SaveFile(string name) => throw new PlatformNotSupportedException();
         public Task<string?> SelectFolder(string description) => throw new PlatformNotSupportedException();
-        public Task<string?> SelectFile() => throw new PlatformNotSupportedException();
+        public Task<string[]> SelectFiles() => throw new PlatformNotSupportedException();
 #endif
     }
 }

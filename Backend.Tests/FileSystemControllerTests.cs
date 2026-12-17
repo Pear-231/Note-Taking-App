@@ -17,7 +17,8 @@ namespace Backend.Tests
             public string? Selection { get; set; }
             public Task<string?> SelectFolder(string description) => Task.FromResult(Selection);
             public Task<string?> SaveFile(string name) => Task.FromResult(Selection);
-            public Task<string?> SelectFile() => throw new NotSupportedException();
+            public string[] Files { get; set; } = [];
+            public Task<string[]> SelectFiles() => Task.FromResult(Files);
         }
 
         private sealed class TemporaryFolder : IDisposable
