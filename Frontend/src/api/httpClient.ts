@@ -12,6 +12,10 @@ export class HttpClient {
 		return this.readJson(response);
 	}
 
+	public async postForm<T>(url: string, body: FormData): Promise<T> {
+		return this.readJson(await fetch(url, { method: "POST", headers: { "X-Notes-App": "1" }, body }));
+	}
+
 	private async readJson<TResponse>(response: Response): Promise<TResponse> {
 		if (!response.ok) {
 			const error = await response.json().catch(() => null);

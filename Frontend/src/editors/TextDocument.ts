@@ -9,6 +9,11 @@ export class TextDocument {
 	private request = 0;
 	private source = new MarkdownSource("", false);
 	private markdown = false;
+	public inserting = false;
+
+	public get canInsertImage() {
+		return this.loaded && this.markdown && !this.inserting;
+	}
 	private revision = "";
 	private savedTitle: string | null = null;
 	private savedBody = "";

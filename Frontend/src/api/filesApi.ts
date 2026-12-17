@@ -35,6 +35,18 @@ export class FilesApi {
 		return this.client.postJson<{ revision: string; conflict: boolean }>(`${this.url}/${id}/save`, { content, revision });
 	}
 
+	public insertImage(id: string, image?: File) {
+		const url = `${this.url}/${id}/images`;
+		if (!image) return this.client.postJson<{ url: string } | null>(url + "/pick");
+		const body = new FormData();
+		body.append("image", image);
+		return this.client.postForm<{ url: string }>(url, body);
+	}
+
+	public imageUrl(id: string, relative: string) {
+		return `${this.url}/${id}/images?${new URLSearchParams({ relative })}`;
+	}
+
 	public saveAs(name: string, content: DocumentContent, openPaths: string[]) {
 		return this.client.postJson<DocumentData | null>(`${this.url}/save-as`, { name, content, openPaths });
 	}

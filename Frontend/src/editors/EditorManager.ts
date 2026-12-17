@@ -67,6 +67,44 @@ export class EditorManager {
 		return !documents.some(tab => tab.dirty);
 	}
 
+	public imageUrl(tab: TextDocument, relative: string) {
+		return this.files.imageUrl(tab.id, relative);
+	}
+
+	public async insertImages(tab: TextDocument, images?: File[], position?: number) {
+		if (!tab.canInsertImage || !this.tabs.includes(tab)) return;
+		const { id, body } = tab;
+		const start = position ?? tab.selectionStart;
+		const end = position ?? tab.selectionEnd;
+		const links: string[] = [];
+		tab.inserting = true;
+		this.notify();
+		try {
+			for (const image of images ?? [undefined]) {
+				const result = await this.files.insertImage(id, image);
+				if (!result) continue;
+				const name = decodeURIComponent(result.url.split("/").pop()!)
+					.replace(/\.[^.]+$/, "").replace(/[[\]\\]/g, "\\	public async saveAs");
+				links.push(`![${name}](${result.url})`);
+			}
+		} finally {
+			tab.inserting = false;
+			this.notify();
+		}
+		if (links.length && this.tabs.includes(tab)) {
+			if (tab.body !== body || tab.id !== id)
+				throw new Error("The note changed. The images were kept in its attachment folder.");
+			const prefix = start && body[start - 1] !== "\n" ? "\n" : "";
+			const suffix = body[end] === "\n" ? "" : "\n";
+			const insertion = prefix + links.join("\n") + suffix;
+			const cursor = start + insertion.length;
+			tab.select({ field: "body", start, end });
+			tab.edit("body", body.slice(0, start) + insertion + body.slice(end), cursor, cursor);
+			this.notify();
+		}
+	}
+
+
 	public async saveAs(tab: TextDocument) {
 		if (tab.saving || !tab.loaded) return;
 		tab.saving = true;
