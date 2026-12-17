@@ -112,3 +112,45 @@
 	font-size: 12px;
 	color: var(--muted);
 }
+
+.dialog {
+	width: min(400px, 90vw);
+	background: var(--menu);
+	color: var(--text);
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	box-shadow: 0 8px 28px #0008;
+	padding: 22px;
+}
+
+.dialog::backdrop {
+	background: #0006;
+}
+
+.dialog h2 {
+	font-size: 16px;
+	margin: 0;
+}
+
+.dialog ul {
+	max-height: 36vh;
+	overflow: auto;
+	overflow-wrap: anywhere;
+	padding-left: 18px;
+	margin: 18px 0;
+}
+
+.dialog footer {
+	display: flex;
+	justify-content: end;
+	gap: 8px;
+}
+
+.dialog button {
+	background: var(--selected);
+}
+
+.dialog button:first-child {
+	background: var(--accent);
+	color: white;
+}

@@ -3,6 +3,7 @@ import { Command } from "../commands/Command";
 import type { CommandService } from "../commands/CommandService";
 import { ContextMenu } from "../shared/ContextMenu";
 import type { EditorManager } from "./EditorManager";
+import { SaveChangesDialog } from "./SaveChangesDialog";
 import { SourceEditor } from "./SourceEditor";
 import type { TextDocument } from "./TextDocument";
 import styles from "./EditorArea.module.css";
@@ -113,6 +114,7 @@ export function EditorArea({ manager, commands }: { manager: EditorManager; comm
 			{active.loaded && <SourceEditor key={active.id} changed={() => manager.edited(active)} document={active} commands={commands}
 				run={run} />}
 			{active.saveError && <p role="alert">{active.saveError}</p>}
+			{manager.prompt && <SaveChangesDialog prompt={manager.prompt} />}
 			{manager.saving && <div className={styles.notice} role="status">Saving…</div>}
 		</section>
 	);

@@ -88,14 +88,14 @@ function App() {
 	}, [folder?.id]);
 
 	async function changeFolder(action: () => Promise<FolderState | null>) {
-		if (!manager.confirmDiscard()) return;
+		if (!await manager.prepareClose()) return;
 		const version = manager.snapshot();
 		setVisible(true);
 		setBusy(true);
 		setError("");
 		try {
 			const current = await action();
-			if (current?.id !== folder?.id && manager.snapshot() !== version && !manager.confirmDiscard()) {
+			if (current?.id !== folder?.id && manager.snapshot() !== version && !await manager.prepareClose()) {
 				setConnectionError("Folder changed. Copy your unsaved edits before switching folders.");
 				return;
 			}

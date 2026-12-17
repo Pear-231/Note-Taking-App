@@ -216,14 +216,14 @@ it("protects dirty drafts on unload, cancelled folder changes and remote folder 
 		return Response.json([{ ...note, treeNodeType: "Note", hasChildren: false }]);
 	});
 	vi.stubGlobal("fetch", request);
-	vi.stubGlobal("confirm", vi.fn(() => false));
 	render(<App />);
 	await user.click(await screen.findByRole("treeitem", { name: "A.md" }));
 	await user.type(await screen.findByDisplayValue("Text"), " draft");
 	expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
 	await user.click(screen.getByText("File"));
 	await user.click(screen.getByRole("menuitem", { name: "Close Folder" }));
-	expect(window.confirm).toHaveBeenCalledOnce();
+	expect(screen.getByRole("dialog").textContent).toContain("A.md");
+	await user.click(screen.getByRole("button", { name: "Cancel" }));
 	expect(request.mock.calls.some(([url]) => url.endsWith("/close"))).toBe(false);
 	act(() => vi.mocked(watchFolder).mock.calls.at(-1)![0](null, null));
 	expect(screen.getByDisplayValue("Text draft")).toBeTruthy();

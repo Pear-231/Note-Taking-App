@@ -47,19 +47,16 @@ it("cancels a group close before losing any tabs and only prompts for changed fi
 	manager.open("B.md", "B.md");
 	await vi.waitFor(() => expect(manager.active?.loaded).toBe(true));
 	manager.documents[0].edit("body", "Draft", 5, 5);
-	const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
-	vi.stubGlobal("window", { confirm });
-	try {
-		manager.close(...manager.documents);
-		expect(manager.documents).toHaveLength(2);
-		expect(manager.hasChanges).toBe(true);
-		expect(confirm.mock.calls[0][0]).toContain("A.md");
-		expect(confirm.mock.calls[0][0]).not.toContain("B.md");
-		manager.close(...manager.documents);
-		expect(manager.hasChanges).toBe(false);
-	} finally {
-		vi.unstubAllGlobals();
-	}
+	const cancelled = manager.close(...manager.documents);
+	expect(manager.prompt?.names).toEqual(["A.md"]);
+	manager.prompt!.answer("cancel");
+	await cancelled;
+	expect(manager.documents).toHaveLength(2);
+	expect(manager.hasChanges).toBe(true);
+	const discard = manager.close(...manager.documents);
+	manager.prompt!.answer("discard");
+	await discard;
+	expect(manager.hasChanges).toBe(false);
 });
 
 it("opens Save As outside the folder and keeps both documents independently saveable", async () => {

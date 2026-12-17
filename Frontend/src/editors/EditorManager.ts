@@ -2,6 +2,9 @@ import { FilesApi } from "../api/filesApi";
 import type { FileChange } from "../api/folderNotifications";
 import { TextDocument } from "./TextDocument";
 
+type Choice = "save" | "discard" | "cancel";
+export type ClosePrompt = { names: string[]; answer: (choice: Choice) => void };
+
 export class EditorManager {
 	private tabs: TextDocument[] = [];
 	private history: TextDocument[] = [];
@@ -83,12 +86,21 @@ export class EditorManager {
 		}
 	}
 
-	public confirmDiscard(documents: readonly TextDocument[] = this.tabs) {
-		if (documents.some(tab => tab.saving)) return false;
+	public prompt?: ClosePrompt;
+
+	public async prepareClose(documents: readonly TextDocument[] = this.tabs) {
+		if (this.prompt || documents.some(tab => tab.saving)) return false;
 		const dirty = documents.filter(tab => tab.dirty);
 		if (!dirty.length) return true;
-		const names = dirty.map(tab => tab.relative || tab.name).join("\n");
-		return window.confirm("Discard unsaved changes?\n\n" + names);
+		const choice = await new Promise<Choice>(answer => {
+			this.prompt = { names: dirty.map(tab => tab.relative || tab.path || tab.name), answer };
+			this.notify();
+		});
+		this.prompt = undefined;
+		this.notify();
+		if (choice === "cancel") return false;
+		if (choice === "discard") return true;
+		return this.saveAll(documents);
 	}
 
 	public trackSession(folder: string) {
@@ -206,8 +218,9 @@ export class EditorManager {
 		return this.files.reveal(document.id);
 	}
 
-	public close(...documents: TextDocument[]) {
-		if (!this.confirmDiscard(documents)) return;
+	public async close(...documents: TextDocument[]) {
+		if (documents.some(tab => tab.saving)) return;
+		if (documents.some(tab => tab.dirty) && !await this.prepareClose(documents)) return;
 		this.tabs = this.tabs.filter(tab => !documents.includes(tab));
 		this.history = this.history.filter(tab => !documents.includes(tab));
 		this.notify();
