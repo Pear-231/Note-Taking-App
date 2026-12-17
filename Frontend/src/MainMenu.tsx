@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import styles from "./MainMenu.module.css";
 
 type Action = {
 	label: string;
+	heading?: string;
 	run: () => void;
 	disabled?: boolean;
 };
@@ -40,7 +41,7 @@ export function MainMenu({ menus }: { menus: Record<string, Action[]> }) {
 				));
 				const index = targets.indexOf((horizontal && trigger ? trigger : active) as HTMLButtonElement);
 				const step = event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1;
-				const next = targets[(index + step + targets.length) % targets.length];
+				const next = targets[index < 0 ? (step < 0 ? targets.length - 1 : 0) : (index + step + targets.length) % targets.length];
 				next?.focus();
 				if (horizontal && open && next) setOpen(next.textContent ?? "");
 				if (!horizontal && !open && active instanceof HTMLButtonElement) active.click();
@@ -52,11 +53,14 @@ export function MainMenu({ menus }: { menus: Record<string, Action[]> }) {
 					{open === label && (
 						<div className={styles.menu} role="menu" aria-label={label}>
 							{actions.map((action) => (
-								<button key={action.label} role="menuitem" disabled={action.disabled}
+								<Fragment key={action.label}>
+								{action.heading && <div className={styles.heading}>{action.heading}</div>}
+								<button role="menuitem" disabled={action.disabled}
 									title={action.label} onClick={() => {
 										setOpen("");
 										action.run();
 									}}>{action.label}</button>
+								</Fragment>
 							))}
 						</div>
 					)}

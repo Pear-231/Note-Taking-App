@@ -94,3 +94,19 @@ it("retains the resized explorer when hidden and reopened from View", async () =
 	await user.click(screen.getByText("Show Explorer"));
 	expect(screen.getByRole("separator").getAttribute("aria-valuenow")).toBe("296");
 });
+
+it("offers folder actions in the empty explorer and dismisses the menu with Escape", async () => {
+	const user = userEvent.setup();
+	vi.stubGlobal("fetch", async (url: string) => Response.json(url.endsWith("/recent") ? { paths: [] } : null));
+	render(<App />);
+	await screen.findByText("No folder open");
+	await user.click(screen.getByText("File"));
+	await user.keyboard("{ArrowDown}");
+	expect(document.activeElement?.textContent).toBe("New Folder");
+	await user.keyboard("{Escape}");
+	expect(screen.queryByRole("menu")).toBeNull();
+	await user.click(screen.getByText("New Folder"));
+	expect(screen.getByLabelText("Folder name")).toBe(document.activeElement);
+	await user.click(screen.getByText("Cancel"));
+	expect(screen.getByText("No folder open")).toBeTruthy();
+});

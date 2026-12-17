@@ -75,6 +75,12 @@ function App() {
 		}
 	}
 
+	function newFolder() {
+		setVisible(true);
+		setName("");
+	}
+
+	const openFolder = () => changeFolder(() => api.open());
 	const disabled = busy || loading;
 	const title = folder?.path.split(/[\\/]/).filter(Boolean).pop();
 
@@ -84,10 +90,10 @@ function App() {
 				<img src="/notes.svg" width="18" height="18" alt="" />
 				<MainMenu menus={{
 					File: [
-						{ label: "New Folder", disabled, run: () => { setVisible(true); setName(""); } },
-						{ label: "Open Folder", disabled, run: () => changeFolder(() => api.open()) },
+						{ label: "New Folder", disabled, run: newFolder },
+						{ label: "Open Folder", disabled, run: openFolder },
 						{ label: "Close Folder", disabled: disabled || !folder, run: () => changeFolder(() => api.close()) },
-						...recent.map((path) => ({ label: path, disabled, run: () => changeFolder(() => api.openRecent(path)) })),
+						...recent.map((path, index) => ({ heading: index === 0 ? "Open Recent" : undefined, label: path, disabled, run: () => changeFolder(() => api.openRecent(path)) })),
 					],
 					Edit: [{
 						label: "Copy Folder Path",
@@ -114,6 +120,13 @@ function App() {
 			</header>
 			<div className={styles.workspace}>
 				<ExplorerPanel visible={visible}>
+					{!folder && !loading && name === null && (
+						<div className={styles.empty}>
+							<p>No folder open</p>
+							<button disabled={disabled} onClick={openFolder}>Open Folder</button>
+							<button disabled={disabled} onClick={newFolder}>New Folder</button>
+						</div>
+					)}
 					{name !== null && (
 						<form onSubmit={(event) => {
 							event.preventDefault();
@@ -136,7 +149,11 @@ function App() {
 						</details>
 					)}
 				</ExplorerPanel>
-				<section className={styles.editor} aria-label="Editor" />
+				<section className={styles.editor} aria-label="Editor">
+					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
+						<path d="M3 2h18v14l-6 6H3z M15 22v-6h6 M7 8h10 M7 13h6" />
+					</svg>
+				</section>
 			</div>
 		</main>
 	);
