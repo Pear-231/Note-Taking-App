@@ -43,3 +43,23 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+
+.root {
+	display: flex;
+	min-height: 100%;
+	flex-direction: column;
+}
+
+.root summary {
+	height: var(--row);
+	line-height: var(--row);
+	padding: 0 8px;
+	background: var(--hover);
+	font-weight: 600;
+	border-radius: 4px;
+	cursor: pointer;
+	user-select: none;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}

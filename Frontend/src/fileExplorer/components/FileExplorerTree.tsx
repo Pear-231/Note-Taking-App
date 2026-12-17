@@ -1,17 +1,21 @@
 import { asyncDataLoaderFeature, hotkeysCoreFeature, selectionFeature } from "@headless-tree/core";
 import { useTree } from "@headless-tree/react";
 import { type Dispatch, type SetStateAction, useEffect, useMemo, useState } from "react";
+import { FilesApi } from "../../api/filesApi";
+import type { FolderState } from "../../api/fileSystemApi";
+import { ContextMenu, type MenuAction } from "./ContextMenu";
 import { FileExplorerTreeNode } from "../models/fileExplorerTreeNode";
 import { FileExplorerTreeBuilder } from "../fileExplorerTreeBuilder";
 import styles from "./FileExplorerTree.module.css";
 
-export function FileExplorerTree({ revision = 0, parents }: { revision?: number; parents?: string[] | null }) {
+export function FileExplorerTree({ folder, revision = 0, parents }: { folder?: FolderState; revision?: number; parents?: string[] | null }) {
 	const [expandedItems, setExpandedItems] = useState([FileExplorerTreeBuilder.rootNodeId]);
 
-	return <Tree key={revision} parents={parents} expandedItems={expandedItems} setExpandedItems={setExpandedItems} />;
+	return <Tree folder={folder} key={revision} parents={parents} expandedItems={expandedItems} setExpandedItems={setExpandedItems} />;
 }
 
 type TreeProps = {
+	folder?: FolderState;
 	parents?: string[] | null;
 	expandedItems: string[];
 	setExpandedItems: Dispatch<SetStateAction<string[]>>;
@@ -32,8 +36,12 @@ function Tree(props: TreeProps) {
 	return <TreeItems {...props} onError={setError} />;
 }
 
-function TreeItems({ parents, expandedItems, setExpandedItems, onError }: TreeProps & { onError: (message: string) => void }) {
+function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }: TreeProps & { onError: (message: string) => void }) {
 	const fileExplorerTreeBuilder = useMemo(() => new FileExplorerTreeBuilder(), []);
+
+	const [message, setMessage] = useState("");
+	const [menu, setMenu] = useState<{ x: number; y: number; id: string | null } | null>(null);
+	const files = useMemo(() => new FilesApi(folder?.id ?? ""), [folder?.id]);
 
 	const tree = useTree<FileExplorerTreeNode>({
 		state: { expandedItems },
@@ -70,13 +78,34 @@ function TreeItems({ parents, expandedItems, setExpandedItems, onError }: TreePr
 		}
 	}, [parents, tree, fileExplorerTreeBuilder, onError]);
 
-	return (
+	async function perform(action: () => Promise<unknown>) {
+		setMessage("");
+		try {
+			await action();
+		} catch (error) {
+			setMessage(error instanceof Error ? error.message : "File operation failed.");
+		}
+	}
+
+	function actions(id: string | null): MenuAction[] {
+		const copy = async (relative: boolean) => {
+			const path = id ? await files.getPath(id) : { path: folder!.path, relative: "." };
+			await navigator.clipboard.writeText(relative ? path.relative : path.path);
+		};
+		return [
+			{ label: "Copy Path", run: () => perform(() => copy(false)) },
+			{ label: "Copy Relative Path", run: () => perform(() => copy(true)) },
+		];
+	}
+
+	const rows = (
 		<div
 			{...tree.getContainerProps()}
 			className={styles.tree}>
 			{tree.getItems().map((item) => (
 				<button
 					{...item.getProps()}
+					data-id={item.getId()}
 					key={item.getId()}
 					className={styles.treeButton}
 					title={item.getItemName()}>
@@ -96,6 +125,24 @@ function TreeItems({ parents, expandedItems, setExpandedItems, onError }: TreePr
 					<span className={styles.name}>{item.getItemName()}</span>
 				</button>
 			))}
+		</div>
+	);
+
+	if (!folder) return rows;
+	return (
+		<div className={styles.root} onContextMenu={event => {
+			event.preventDefault();
+			const id = (event.target as HTMLElement).closest<HTMLElement>("[data-id]")?.dataset.id ?? null;
+			tree.setSelectedItems(id ? [id] : []);
+			if (id) tree.getItemInstance(id).setFocused();
+			setMenu({ x: event.clientX, y: event.clientY, id });
+		}}>
+			{message && <p role="alert">{message}</p>}
+			<details open>
+				<summary title={folder.path}>{folder.path.split(/[\\/]/).filter(Boolean).pop()}</summary>
+				{rows}
+			</details>
+			{menu && <ContextMenu {...menu} close={() => setMenu(null)} actions={actions(menu.id)} />}
 		</div>
 	);
 }
