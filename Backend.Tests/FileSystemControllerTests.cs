@@ -18,7 +18,12 @@ namespace Backend.Tests
             public Task<string?> SelectFolder(string description) => Task.FromResult(Selection);
             public Task<string?> SaveFile(string name) => Task.FromResult(Selection);
             public string[] Files { get; set; } = [];
-            public Task<string[]> SelectFiles() => Task.FromResult(Files);
+            public Action? OnSelectFiles { get; set; }
+            public Task<string[]> SelectFiles()
+            {
+                OnSelectFiles?.Invoke();
+                return Task.FromResult(Files);
+            }
         }
 
         private sealed class TemporaryFolder : IDisposable
@@ -61,6 +66,41 @@ namespace Backend.Tests
             Assert.That(folder.Require(result.Added[0].Id).FullName, Is.EqualTo(Path.Combine(archive.FullName, "Notes.md")));
             Assert.That(File.ReadAllBytes(Path.Combine(archive.FullName, "Book.pdf")), Is.EqualTo(File.ReadAllBytes(pdf)));
             Assert.That(Directory.GetFiles(root.Path), Is.Empty);
+
+            var files = $"/api/files/{folder.Current!.Id}";
+            var document = (await client.GetFromJsonAsync<Document>($"{files}/document?id={result.Added[0].Id}"))!;
+            var edit = new FilesController.SaveRequest(new DocumentContent("Edited", document.Encoding, document.HasPreamble),
+                document.Revision);
+            using var saved = await client.PostAsJsonAsync($"{files}/{document.Id}/save", edit);
+            saved.EnsureSuccessStatusCode();
+            Assert.That(File.ReadAllText(document.Path), Is.EqualTo("Edited"));
+            Assert.That(File.ReadAllText(note), Is.EqualTo(document.Text));
+        }
+
+        [Test]
+        public async Task ChangingTheRootWhileThePickerIsOpenCannotRedirectAnAddition()
+        {
+            using var first = new TemporaryFolder();
+            using var second = new TemporaryFolder();
+            using var source = new TemporaryFolder();
+            using var folder = new ActiveFolder();
+            folder.Open(first.Path);
+            var path = Path.Combine(source.Path, "Example.txt");
+            File.WriteAllText(path, "Original");
+            var dialogs = new Dialogs { Files = [path], OnSelectFiles = () => folder.Open(second.Path) };
+            using var host = new WebApplicationFactory<TreeController>();
+            using var factory = host.WithWebHostBuilder(builder =>
+                builder.ConfigureServices(services => services.AddSingleton(folder).AddSingleton<IFileDialogService>(dialogs)));
+            using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+            client.DefaultRequestHeaders.Add("X-Notes-App", "1");
+            using var response = await client.PostAsJsonAsync($"/api/files/{folder.Current!.Id}/add",
+                new FilesController.DestinationRequest(null));
+            var result = (await response.Content.ReadFromJsonAsync<FilesController.AddResult>())!;
+            Assert.That(result.Added, Is.Empty);
+            Assert.That(result.Errors.Single(), Does.Contain("Example.txt"));
+            Assert.That(Directory.GetFiles(first.Path), Is.Empty);
+            Assert.That(Directory.GetFiles(second.Path), Is.Empty);
+            Assert.That(File.ReadAllText(path), Is.EqualTo("Original"));
         }
 
         [Test]
