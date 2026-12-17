@@ -205,3 +205,31 @@ it("keeps a newly opened menu focused after cancelling a filename", async () => 
 	act(() => frames.forEach(callback => callback(0)));
 	expect(screen.getByRole("menuitem", { name: "Collapse All" })).toBeTruthy();
 });
+
+it("protects dirty drafts on unload, cancelled folder changes and remote folder switches", async () => {
+	const user = userEvent.setup();
+	const note = { id: "1", name: "A.md", text: "Text", relative: "A.md", path: "Notes/A.md" };
+	const request = vi.fn(async (url: string) => {
+		if (url.endsWith("/recent")) return Response.json({ paths: [] });
+		if (url === "/api/filesystem") return Response.json({ id: "active", path: "Notes" });
+		if (url.includes("/document?")) return Response.json(note);
+		return Response.json([{ ...note, treeNodeType: "Note", hasChildren: false }]);
+	});
+	vi.stubGlobal("fetch", request);
+	vi.stubGlobal("confirm", vi.fn(() => false));
+	render(<App />);
+	await user.click(await screen.findByRole("treeitem", { name: "A.md" }));
+	await user.type(await screen.findByDisplayValue("Text"), " draft");
+	expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
+	await user.click(screen.getByText("File"));
+	await user.click(screen.getByRole("menuitem", { name: "Close Folder" }));
+	expect(window.confirm).toHaveBeenCalledOnce();
+	expect(request.mock.calls.some(([url]) => url.endsWith("/close"))).toBe(false);
+	act(() => vi.mocked(watchFolder).mock.calls.at(-1)![0](null, null));
+	expect(screen.getByDisplayValue("Text draft")).toBeTruthy();
+	expect(screen.getByText(/Folder changed elsewhere/)).toBeTruthy();
+	await user.click(screen.getByRole("tab"));
+	await user.keyboard("{Control>}z{/Control}");
+	expect(screen.getByDisplayValue("Text")).toBeTruthy();
+	expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
+});

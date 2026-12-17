@@ -60,6 +60,16 @@ export class CommandService {
 			event.key.length === 1 ? event.key.toUpperCase() : event.key,
 		].filter(Boolean).join("+");
 
+		if (target instanceof HTMLElement && target.closest("[role=tablist]")) {
+			const action = this.editor.find(command => command.shortcut === shortcut ||
+				(shortcut === "Ctrl+Shift+Z" && command.label === "Redo"));
+			if (action && !action.disabled) {
+				event.preventDefault();
+				action.run();
+				return;
+			}
+		}
+
 		for (const command of this.commands.values()) {
 			if (command !== this.get(command.label) || command.disabled || command.shortcut !== shortcut) continue;
 			const selector = this.targets.get(command);
