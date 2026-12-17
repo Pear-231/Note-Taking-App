@@ -47,8 +47,8 @@ export class FilesApi {
 		return `${this.url}/${id}/images?${new URLSearchParams({ relative })}`;
 	}
 
-	public saveAs(name: string, content: DocumentContent, openPaths: string[]) {
-		return this.client.postJson<DocumentData | null>(`${this.url}/save-as`, { name, content, openPaths });
+	public saveAs(name: string, content: DocumentContent, openPaths: string[], sourceId?: string) {
+		return this.client.postJson<DocumentData | null>(`${this.url}/save-as`, { name, content, openPaths, sourceId });
 	}
 
 	public add(parentId: string | null) {

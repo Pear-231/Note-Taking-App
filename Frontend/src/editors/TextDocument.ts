@@ -60,12 +60,6 @@ export class TextDocument {
 	public get canUndo() { return this.past.length > 0; }
 	public get canRedo() { return this.future.length > 0; }
 
-	public rememberView(view: HTMLTextAreaElement) {
-		this.scrollTop = view.scrollTop;
-		this.scrollLeft = view.scrollLeft;
-		this.selectionStart = view.selectionStart;
-		this.selectionEnd = view.selectionEnd;
-	}
 
 	public select({ field, start, end }: Selection) {
 		this.field = field;

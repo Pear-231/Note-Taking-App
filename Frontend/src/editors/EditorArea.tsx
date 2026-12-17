@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Command } from "../commands/Command";
 import type { CommandService } from "../commands/CommandService";
 import { ContextMenu } from "../shared/ContextMenu";
@@ -40,13 +40,13 @@ export function EditorArea({ manager, commands }: { manager: EditorManager; comm
 		];
 	}
 
-	async function run(action: () => Promise<unknown>) {
+	const run = useCallback(async (action: () => Promise<unknown>) => {
 		try {
 			await action();
-		} catch {
-			setError("Could not complete the file action.");
+		} catch (error) {
+			setError(error instanceof Error ? error.message : "Could not complete the file action.");
 		}
-	}
+	}, []);
 	const strip = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		strip.current?.querySelector("[aria-selected=true]")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
@@ -117,7 +117,7 @@ export function EditorArea({ manager, commands }: { manager: EditorManager; comm
 				<button disabled={active.saving} onClick={() => manager.reload(active, true)}>Reload from Disk</button>
 				<button disabled={active.saving} onClick={() => manager.saveAs(active)}>Save As</button>
 			</div>}
-			{active.loaded && <SourceEditor key={active.id} changed={() => manager.edited(active)} document={active} commands={commands}
+			{active.loaded && <SourceEditor manager={manager} key={active.id} changed={() => manager.edited(active)} document={active} commands={commands}
 				run={run} />}
 			{active.saveError && <div className={styles.recovery} role="alert">
 				<span>Could not save {active.name}. {active.saveError}</span>

@@ -154,6 +154,7 @@ function App() {
 				<MainMenu commands={commands} menus={{
 					File: ["New File", folder ? "New Folder" : create, "Add", open, ...openRecent, "Save", "Save As", "Save All", "Close Tab", "Close All", close],
 					Edit: ["Undo", "Redo", "Cut", "Copy", "Paste", "Select All", "Rename", "Delete", copyFolder],
+					Insert: ["Image"],
 					View: [toggle, "Collapse All"],
 				}} />
 				<span className={styles.title}>{title ? `${title} — Notes` : "Notes"}</span>

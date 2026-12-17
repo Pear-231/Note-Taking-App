@@ -1,3 +1,4 @@
+import { appendText, findSource, source } from "./editors/editorTest";
 // @vitest-environment jsdom
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -154,7 +155,7 @@ it("opens files on a single click and reuses the tab on a second click", async (
 	render(<App />);
 	const row = await screen.findByRole("treeitem", { name: "Test.md" });
 	await user.click(row);
-	await screen.findByDisplayValue("# Text");
+	await findSource("# Text");
 	await user.click(row);
 	expect(screen.getAllByRole("tab")).toHaveLength(1);
 });
@@ -174,8 +175,8 @@ it("disables document commands until a tab opens and keeps file shortcuts out of
 	await user.click(screen.getByText("File"));
 	expect(item("Close Tab").hasAttribute("disabled")).toBe(true);
 	await user.click(row);
-	const editor = await screen.findByDisplayValue(note.text);
-	await user.click(editor);
+	const editor = await findSource(note.text);
+	appendText(editor, "");
 	await user.keyboard("{F2}{Delete}");
 	expect(screen.queryByLabelText("Rename")).toBeNull();
 	await user.click(screen.getByText("Edit"));
@@ -218,7 +219,7 @@ it("protects dirty drafts on unload, cancelled folder changes and remote folder 
 	vi.stubGlobal("fetch", request);
 	render(<App />);
 	await user.click(await screen.findByRole("treeitem", { name: "A.md" }));
-	await user.type(await screen.findByDisplayValue("Text"), " draft");
+	appendText(await findSource("Text"), " draft");
 	expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
 	await user.click(screen.getByText("File"));
 	await user.click(screen.getByRole("menuitem", { name: "Close Folder" }));
@@ -226,11 +227,11 @@ it("protects dirty drafts on unload, cancelled folder changes and remote folder 
 	await user.click(screen.getByRole("button", { name: "Cancel" }));
 	expect(request.mock.calls.some(([url]) => url.endsWith("/close"))).toBe(false);
 	act(() => vi.mocked(watchFolder).mock.calls.at(-1)![0](null, null));
-	expect(screen.getByDisplayValue("Text draft")).toBeTruthy();
+	expect(source("Text draft")).toBeTruthy();
 	expect(screen.getByText(/Folder changed elsewhere/)).toBeTruthy();
 	await user.click(screen.getByRole("tab"));
 	await user.keyboard("{Control>}z{/Control}");
-	expect(screen.getByDisplayValue("Text")).toBeTruthy();
+	expect(source("Text")).toBeTruthy();
 	expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
 });
 
@@ -249,7 +250,7 @@ it("retries against fresh IDs after reconnecting to the same folder without reba
 	vi.stubGlobal("fetch", request);
 	render(<App />);
 	await user.click(await screen.findByRole("treeitem", { name: "A.md" }));
-	await user.type(await screen.findByDisplayValue("Text"), " draft");
+	appendText(await findSource("Text"), " draft");
 	await user.keyboard("{Control>}s{/Control}");
 	await screen.findByText(/Offline/);
 	act(() => vi.mocked(watchFolder).mock.calls.at(-1)![0](
@@ -278,16 +279,16 @@ it("saves a copy with Ctrl+Shift+S and directs the next Ctrl+S to that copy", as
 	vi.stubGlobal("fetch", request);
 	render(<App />);
 	await user.click(await screen.findByRole("treeitem", { name: file.name }));
-	await user.type(await screen.findByDisplayValue("Source"), " draft");
+	appendText(await findSource("Source"), " draft");
 	await user.keyboard("{Control>}{Shift>}s{/Shift}{/Control}");
 	const copy = await screen.findByRole("textbox", { name: "B.md" });
-	await user.type(copy, " copy");
+	appendText(copy, " copy");
 	await user.keyboard("{Control>}s{/Control}");
 	const call = request.mock.calls.find(([url]) => url === "/api/files/active/copy/save");
 	expect(JSON.parse(call![1]!.body as string)).toMatchObject({ revision: "2", content: { text: "Source draft copy" } });
 	expect(screen.getAllByRole("tab")).toHaveLength(2);
 	await user.click(screen.getByTitle(file.path));
-	expect(screen.getByDisplayValue("Source draft")).toBeTruthy();
+	expect(source("Source draft")).toBeTruthy();
 	expect(screen.getByLabelText("Unsaved changes")).toBeTruthy();
 });
 
@@ -320,7 +321,7 @@ it("adds a mixed selection from File and opens only supported copies", async () 
 	await user.click(screen.getByRole("menuitem", { name: "Add" }));
 	expect(request).toHaveBeenCalledWith("/api/files/active/add",
 		expect.objectContaining({ body: JSON.stringify({ parentId: null }) }));
-	await screen.findByDisplayValue("c");
+	await findSource("c");
 	await user.click(await screen.findByRole("treeitem", { name: "Book.pdf" }));
 	expect(screen.getByRole("treeitem", { name: "Map.png" })).toBeTruthy();
 	expect(screen.getAllByRole("tab")).toHaveLength(2);

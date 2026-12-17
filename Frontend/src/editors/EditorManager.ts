@@ -104,7 +104,6 @@ export class EditorManager {
 		}
 	}
 
-
 	public async saveAs(tab: TextDocument) {
 		if (tab.saving || !tab.loaded) return;
 		tab.saving = true;
@@ -112,7 +111,7 @@ export class EditorManager {
 		tab.copyFailed = false;
 		this.notify();
 		try {
-			const data = await this.files.saveAs(tab.name, tab.content, this.tabs.map(item => item.path).filter(Boolean));
+			const data = await this.files.saveAs(tab.name, tab.content, this.tabs.map(item => item.path).filter(Boolean), tab.error ? undefined : tab.id);
 			if (!data) return;
 			let copy = this.tabs.find(item => item.id === data.id);
 			if (!copy) {

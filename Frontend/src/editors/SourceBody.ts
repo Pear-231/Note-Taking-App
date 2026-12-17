@@ -1,0 +1,90 @@
+import { EditorView } from "@codemirror/view";
+import type { EditorManager } from "./EditorManager";
+import { imagePreviews } from "./imagePreviews";
+import type { TextDocument } from "./TextDocument";
+
+export class SourceBody {
+	readonly view: EditorView;
+	private syncing = false;
+
+	constructor(parent: HTMLElement, note: TextDocument, manager: EditorManager,
+		changed: () => void, selected: (text: string) => void, run: (action: () => Promise<unknown>) => void) {
+		const insert = (files: FileList | undefined, position?: number) => {
+			if (!files?.length) return false;
+			run(() => manager.insertImages(note, Array.from(files), position));
+			return true;
+		};
+		this.view = new EditorView({
+			parent,
+			doc: note.body,
+			extensions: [
+				EditorView.lineWrapping,
+				EditorView.contentAttributes.of({ "aria-label": note.name, "data-source": "true", spellcheck: "false" }),
+				EditorView.theme({
+					"&": { height: "100%" },
+					"&.cm-focused": { outline: "none" },
+					".cm-scroller": { overflow: "auto", font: "14px/1.55 Consolas, monospace" },
+					".cm-content": { padding: "16px 18px", caretColor: "var(--text)" },
+					".cm-line": { overflowWrap: "anywhere" },
+				}, { dark: true }),
+				...(note.canInsertImage || note.inserting ? [imagePreviews(note, manager)] : []),
+				EditorView.domEventHandlers({
+					paste: event => insert(event.clipboardData?.files),
+					dragover(event) {
+						if (!event.dataTransfer?.types.includes("Files")) return false;
+						event.preventDefault();
+						return true;
+					},
+					drop: (event, view) => insert(event.dataTransfer?.files,
+						view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? undefined),
+					focus: () => {
+						if (!this.syncing) {
+							note.select({ field: "body", start: this.selectionStart, end: this.selectionEnd });
+							selected(this.value.slice(this.selectionStart, this.selectionEnd));
+						}
+					},
+					scroll: (_, view) => {
+						note.scrollTop = view.scrollDOM.scrollTop;
+						note.scrollLeft = view.scrollDOM.scrollLeft;
+					},
+				}),
+				EditorView.updateListener.of(update => {
+					if (this.syncing || (!update.docChanged && !update.selectionSet)) return;
+					const { from, to } = update.state.selection.main;
+					if (update.docChanged) {
+						note.edit("body", update.state.doc.toString(), from, to,
+							update.transactions.some(transaction => transaction.isUserEvent("input.type")));
+						changed();
+					} else note.select({ field: "body", start: from, end: to });
+					selected(update.state.sliceDoc(from, to));
+				}),
+			],
+		});
+		this.setSelectionRange(note.selectionStart, note.selectionEnd);
+		this.view.scrollDOM.scrollTop = note.scrollTop;
+		this.view.scrollDOM.scrollLeft = note.scrollLeft;
+	}
+
+	get value() { return this.view.state.doc.toString(); }
+	get selectionStart() { return this.view.state.selection.main.from; }
+	get selectionEnd() { return this.view.state.selection.main.to; }
+	focus() { this.view.focus(); }
+	select() { this.setSelectionRange(0, this.value.length); }
+
+	setRangeText(insert: string, from: number, to: number) {
+		this.view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length } });
+	}
+
+	setSelectionRange(anchor: number, head: number, value = this.value) {
+		this.syncing = true;
+		try {
+			this.view.dispatch({
+				changes: value === this.value ? undefined : { from: 0, to: this.view.state.doc.length, insert: value },
+				selection: { anchor: Math.min(anchor, value.length), head: Math.min(head, value.length) },
+				scrollIntoView: this.view.hasFocus,
+			});
+		} finally {
+			this.syncing = false;
+		}
+	}
+}

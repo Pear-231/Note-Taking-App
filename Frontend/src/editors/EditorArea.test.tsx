@@ -1,3 +1,4 @@
+import { appendText, findSource, source } from "./editorTest";
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -22,29 +23,29 @@ function setup() {
 
 it("shows full paths and allows editing the selected source", async () => {
 	const user = setup();
-	expect((await screen.findByDisplayValue("Second")).hasAttribute("readonly")).toBe(false);
+	expect((await findSource("Second")).hasAttribute("readonly")).toBe(false);
 	await user.click(screen.getByTitle("Notes/First/Rome.md"));
-	expect(screen.getByDisplayValue("First")).toBeTruthy();
+	expect(source("First")).toBeTruthy();
 	expect(screen.getAllByRole("tab")).toHaveLength(2);
 });
 
 it("switches by keyboard and returns to the previous tab after a middle click", async () => {
 	const user = setup();
-	await screen.findByDisplayValue("Second");
+	await findSource("Second");
 	await user.click(screen.getByTitle("Notes/Second/Rome.md"));
 	await user.keyboard("{ArrowLeft}");
-	expect(screen.getByDisplayValue("First")).toBeTruthy();
+	expect(source("First")).toBeTruthy();
 	await user.pointer({ target: screen.getByTitle("Notes/First/Rome.md"), keys: "[MouseMiddle]" });
-	expect(screen.getByDisplayValue("Second")).toBeTruthy();
+	expect(source("Second")).toBeTruthy();
 	expect(screen.getAllByRole("tab")).toHaveLength(1);
 });
 
 it("closes tabs to the right of the clicked tab", async () => {
 	const user = setup();
-	await screen.findByDisplayValue("Second");
+	await findSource("Second");
 	await user.pointer({ target: screen.getByTitle("Notes/First/Rome.md"), keys: "[MouseRight]" });
 	await user.click(screen.getByRole("menuitem", { name: "Close to the Right" }));
-	expect(screen.getByDisplayValue("First")).toBeTruthy();
+	expect(source("First")).toBeTruthy();
 	expect(screen.getAllByRole("tab")).toHaveLength(1);
 });
 
@@ -75,37 +76,37 @@ it("restores paths, active tab and cursor per folder without storing text", asyn
 
 it("closes a background tab without changing the active editor", async () => {
 	const user = setup();
-	await screen.findByDisplayValue("Second");
+	await findSource("Second");
 	await user.pointer({ target: screen.getByTitle("Notes/First/Rome.md"), keys: "[MouseRight]" });
 	await user.click(screen.getByRole("menuitem", { name: "Close" }));
-	expect(screen.getByDisplayValue("Second")).toBeTruthy();
+	expect(source("Second")).toBeTruthy();
 	expect(screen.getAllByRole("tab")).toHaveLength(1);
 });
 
 it("keeps separate title and body drafts while switching between identical filenames", async () => {
 	const user = setup();
-	await screen.findByDisplayValue("Second");
+	await findSource("Second");
 	await user.type(screen.getByLabelText("Note title"), "Rome");
-	await user.type(screen.getByDisplayValue("Second"), " draft");
+	appendText(source("Second"), " draft");
 	await user.click(screen.getByTitle("Notes/First/Rome.md"));
-	expect(screen.getByDisplayValue("First")).toBeTruthy();
+	expect(source("First")).toBeTruthy();
 	expect(screen.queryByDisplayValue("Rome")).toBeNull();
 	await user.click(screen.getByTitle("Notes/Second/Rome.md"));
 	expect(screen.getByDisplayValue("Rome")).toBeTruthy();
-	expect(screen.getByDisplayValue("Second draft")).toBeTruthy();
+	expect(source("Second draft")).toBeTruthy();
 	expect(screen.getByLabelText("Unsaved changes")).toBeTruthy();
 });
 
 it("restores the edited field with per-tab undo and redo after switching", async () => {
 	const user = setup();
-	await screen.findByDisplayValue("Second");
+	await findSource("Second");
 	await user.type(screen.getByLabelText("Note title"), "Rome");
-	await user.type(screen.getByDisplayValue("Second"), "!");
+	appendText(source("Second"), "!");
 	await user.click(screen.getByTitle("Notes/First/Rome.md"));
 	await user.click(screen.getByTitle("Notes/Second/Rome.md"));
-	await user.click(screen.getByDisplayValue("Second!"));
+	source("Second!").focus();
 	await user.keyboard("{Control>}z{/Control}");
-	expect(screen.getByDisplayValue("Second")).toBeTruthy();
+	expect(source("Second")).toBeTruthy();
 	await user.keyboard("{Control>}z{/Control}");
 	expect(screen.getByLabelText("Note title")).toBe(document.activeElement);
 	expect(screen.queryByDisplayValue("Rome")).toBeNull();

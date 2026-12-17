@@ -1,3 +1,5 @@
+import type { EditorManager } from "./EditorManager";
+import { SourceBody } from "./SourceBody";
 import { type ChangeEvent, useLayoutEffect, useRef, useState } from "react";
 import { Command } from "../commands/Command";
 import type { CommandService } from "../commands/CommandService";
@@ -6,16 +8,18 @@ import styles from "./EditorArea.module.css";
 
 type Props = {
 	document: TextDocument;
+	manager: EditorManager;
 	commands?: CommandService;
 	changed: () => void;
 	run: (action: () => Promise<unknown>) => void;
 };
 
-type Control = HTMLInputElement | HTMLTextAreaElement;
+type Control = HTMLInputElement | SourceBody;
 
-export function SourceEditor({ document, commands, changed, run }: Props) {
+export function SourceEditor({ document, manager, commands, changed, run }: Props) {
 	const title = useRef<HTMLInputElement>(null);
-	const body = useRef<HTMLTextAreaElement>(null);
+	const host = useRef<HTMLDivElement>(null);
+	const body = useRef<SourceBody>(null);
 	const [selection, setSelection] = useState("");
 	const [focused, setFocused] = useState(false);
 	const restore = useRef(false);
@@ -31,11 +35,18 @@ export function SourceEditor({ document, commands, changed, run }: Props) {
 		if (redo ? !document.canRedo : !document.canUndo) return;
 		if (redo) document.redo();
 		else document.undo();
+		setSelection(document.field === "body" ? document.body.slice(document.selectionStart, document.selectionEnd)
+			: document.title?.slice(document.titleStart, document.titleEnd) ?? "");
 		restore.current = true;
 		changed();
 	}
 
 	useLayoutEffect(() => {
+		const source = body.current;
+		source?.view.contentDOM.setAttribute("aria-label", document.name);
+		if (source && source.value !== document.body) {
+			source.setSelectionRange(document.selectionStart, document.selectionEnd, document.body);
+		}
 		if (!restore.current) return;
 		restore.current = false;
 		const isTitle = document.field === "title";
@@ -49,7 +60,7 @@ export function SourceEditor({ document, commands, changed, run }: Props) {
 	});
 
 	useLayoutEffect(() => {
-		const controls = [title.current, body.current];
+		const controls = [title.current, body.current?.view.contentDOM];
 		function beforeInput(event: Event) {
 			const type = (event as InputEvent).inputType;
 			if (type !== "historyUndo" && type !== "historyRedo") return;
@@ -77,6 +88,10 @@ export function SourceEditor({ document, commands, changed, run }: Props) {
 		if (current() !== element || element.value !== value ||
 			element.selectionStart !== start || element.selectionEnd !== end) return;
 		element.focus();
+		if (element instanceof SourceBody) {
+			element.setRangeText(text, start, end);
+			return;
+		}
 		element.setRangeText(text, start, end, "end");
 		document.edit(document.field, element.value, element.selectionStart ?? 0, element.selectionEnd ?? 0);
 		setSelection("");
@@ -84,6 +99,10 @@ export function SourceEditor({ document, commands, changed, run }: Props) {
 	}
 
 	useLayoutEffect(() => commands?.registerEditor([
+		new Command("Image", () => run(async () => {
+			await manager.insertImages(document);
+			body.current?.focus();
+		}), !document.canInsertImage),
 		new Command("Undo", () => applyHistory(false), !document.canUndo, "Ctrl+Z"),
 		new Command("Redo", () => applyHistory(true), !document.canRedo, "Ctrl+Y"),
 		new Command("Select All", () => {
@@ -103,19 +122,21 @@ export function SourceEditor({ document, commands, changed, run }: Props) {
 		function focus(event: FocusEvent) {
 			const target = event.target;
 			if (target instanceof HTMLElement && target.closest("nav")) return;
-			setFocused(target === title.current || target === body.current);
+			setFocused(target === title.current || target === body.current?.view.contentDOM);
 		}
 		window.document.addEventListener("focusin", focus);
 		return () => window.document.removeEventListener("focusin", focus);
 	}, []);
 
 	useLayoutEffect(() => {
-		const element = body.current!;
-		element.setSelectionRange(document.selectionStart, document.selectionEnd);
-		element.scrollTop = document.scrollTop;
-		element.scrollLeft = document.scrollLeft;
+		const source = new SourceBody(host.current!, document, manager, () => manager.edited(document), setSelection, run);
+		body.current = source;
 		title.current?.setSelectionRange(document.titleStart, document.titleEnd);
-	}, [document]);
+		return () => {
+			source.view.destroy();
+			body.current = null;
+		};
+	}, [document, manager, run]);
 
 	function control(field: Field) {
 		return {
@@ -130,7 +151,7 @@ export function SourceEditor({ document, commands, changed, run }: Props) {
 				setSelection("");
 				changed();
 			},
-			onKeyDown: (event: React.KeyboardEvent<Control>) => {
+			onKeyDownCapture: (event: React.KeyboardEvent<HTMLElement>) => {
 				if (event.nativeEvent.isComposing) return;
 				const key = event.key.toLowerCase();
 				if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === "z" || key === "y")) {
@@ -152,8 +173,7 @@ export function SourceEditor({ document, commands, changed, run }: Props) {
 		<>
 			{document.title !== null && <input ref={title} className={styles.noteTitle}
 				aria-label="Note title" placeholder="Title" value={document.title} {...control("title")} />}
-			<textarea ref={body} spellCheck={false} aria-label={document.name} value={document.body}
-				{...control("body")} onScroll={event => document.rememberView(event.currentTarget)} />
+			<div ref={host} className={styles.source} onKeyDownCapture={control("body").onKeyDownCapture} />
 		</>
 	);
 }

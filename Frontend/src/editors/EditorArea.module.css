@@ -74,16 +74,11 @@
 	padding: 8px 16px;
 }
 
-.editor textarea {
+.source {
 	flex: 1;
 	min-height: 0;
-	font: 14px/1.55 Consolas, monospace;
-	background: transparent;
+	min-width: 0;
 	color: var(--text);
-	border: none;
-	resize: none;
-	padding: 16px 22px;
-	tab-size: 4;
 }
 
 .noteTitle {
