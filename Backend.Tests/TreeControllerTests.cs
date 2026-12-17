@@ -1,5 +1,6 @@
 using Backend.Controllers;
 using Backend.FileSystem;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
@@ -22,7 +23,8 @@ namespace Backend.Tests
         [OneTimeSetUp]
         public async Task SetUp()
         {
-            _factory = new WebApplicationFactory<TreeController>();
+            _factory = new WebApplicationFactory<TreeController>().WithWebHostBuilder(builder =>
+                builder.ConfigureServices(services => services.AddSingleton(_ => new ActiveFolder())));
             _client = _factory.CreateClient(new WebApplicationFactoryClientOptions
             {
                 BaseAddress = new Uri("https://localhost"),

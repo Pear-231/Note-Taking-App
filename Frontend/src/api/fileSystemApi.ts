@@ -13,6 +13,14 @@ export class FileSystemApi {
 		return this.httpClient.getJson<FolderState | null>("/api/filesystem");
 	}
 
+	public getRecent() {
+		return this.httpClient.getJson<{ paths: string[]; warning: string | null }>("/api/filesystem/recent");
+	}
+
+	public openRecent(path: string) {
+		return this.httpClient.postJson<FolderState | null>("/api/filesystem/recent", path);
+	}
+
 	public open() {
 		return this.httpClient.postJson<FolderState | null>("/api/filesystem/open");
 	}

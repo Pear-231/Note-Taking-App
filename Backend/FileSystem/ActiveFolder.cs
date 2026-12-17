@@ -11,7 +11,49 @@ namespace Backend.FileSystem
         private FolderState? _state;
         private FileSystemWatcher? _watcher;
 
-        public void Dispose() => Close();
+        private readonly RecentFolders? _recent;
+        public string? Warning { get; private set; }
+        public IReadOnlyList<string> Recent => _recent?.Paths ?? [];
+
+        public ActiveFolder(RecentFolders? recent = null)
+        {
+            _recent = recent;
+            try
+            {
+                if (recent?.Load() is { } path)
+                    Open(path);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or System.Text.Json.JsonException)
+            {
+                Warning = "The last folder could not be restored.";
+            }
+        }
+
+        public void OpenRecent(string path)
+        {
+            if (!Recent.Contains(path))
+                throw new ArgumentException("Select a recently opened folder.");
+            Open(path);
+        }
+
+        private void Remember(string? path)
+        {
+            try
+            {
+                _recent?.Save(path);
+                Warning = null;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Warning = "Could not save recent folders.";
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (_lock)
+                _watcher?.Dispose();
+        }
 
         public Guid GetId(FileSystemInfo item)
         {
@@ -94,7 +136,8 @@ namespace Backend.FileSystem
                 _paths.Clear();
                 _ids.Clear();
                 _root = new DirectoryInfo(Path.TrimEndingDirectorySeparator(folder.FullName));
-                _state = new FolderState(Guid.NewGuid(), folder.FullName, 0);
+                _state = new FolderState(Guid.NewGuid(), _root.FullName, 0);
+                Remember(_root.FullName);
             }
         }
 
@@ -133,6 +176,7 @@ namespace Backend.FileSystem
                 _watcher = null;
                 _root = null;
                 _state = null;
+                Remember(null);
             }
         }
     }

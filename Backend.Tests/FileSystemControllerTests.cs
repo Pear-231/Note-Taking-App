@@ -25,7 +25,7 @@ namespace Backend.Tests
             var dialogs = new Dialogs { Selection = Path.GetTempPath() };
             using var host = new WebApplicationFactory<TreeController>();
             using var factory = host.WithWebHostBuilder(builder =>
-                builder.ConfigureServices(services => services.AddSingleton<IFileDialogService>(dialogs)));
+                builder.ConfigureServices(services => services.AddSingleton(_ => new ActiveFolder()).AddSingleton<IFileDialogService>(dialogs)));
             using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
             const string url = "/api/filesystem/open";
             using var refused = await client.PostAsync(url, null);
@@ -33,7 +33,7 @@ namespace Backend.Tests
             client.DefaultRequestHeaders.Add("X-Notes-App", "1");
             using var opened = await client.PostAsync(url, null);
             var state = await opened.Content.ReadFromJsonAsync<FolderState>();
-            Assert.That(state?.Path, Is.EqualTo(new DirectoryInfo(dialogs.Selection).FullName));
+            Assert.That(state?.Path, Is.EqualTo(Path.TrimEndingDirectorySeparator(new DirectoryInfo(dialogs.Selection).FullName)));
             dialogs.Selection = null;
             using var cancelled = await client.PostAsync(url, null);
             Assert.That(await cancelled.Content.ReadFromJsonAsync<FolderState>(), Is.EqualTo(state));

@@ -12,6 +12,8 @@ builder.Services
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
     });
 
+builder.Services.AddSingleton(new RecentFolders(Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Note-Taking-App", "folders.json")));
 builder.Services.AddSingleton<ActiveFolder>();
 builder.Services.AddSingleton<FileSystemService>();
 builder.Services.AddSingleton<IFileDialogService, FileDialogService>();

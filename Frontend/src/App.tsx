@@ -6,6 +6,8 @@ const api = new FileSystemApi();
 
 function App() {
 	const [folder, setFolder] = useState<FolderState | null>(null);
+	const [recent, setRecent] = useState<string[]>([]);
+	const [warning, setWarning] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [loading, setLoading] = useState(true);
 	const [connectionError, setConnectionError] = useState("");
@@ -39,6 +41,19 @@ function App() {
 		};
 	}, [busy]);
 
+	useEffect(() => {
+		let cancelled = false;
+		api.getRecent().then((result) => {
+			if (!cancelled) {
+				setRecent(result.paths);
+				setWarning(result.warning);
+			}
+		}).catch(() => {
+			if (!cancelled) setWarning("Could not load recent folders.");
+		});
+		return () => { cancelled = true; };
+	}, [folder?.id]);
+
 	async function changeFolder(action: () => Promise<FolderState | null>) {
 		setBusy(true);
 		setError("");
@@ -58,6 +73,16 @@ function App() {
 			<fieldset disabled={busy || loading} className="d-flex flex-wrap gap-2 mb-3">
 				<button className="btn btn-sm btn-outline-secondary" onClick={() => setName("")}>New Folder</button>
 				<button className="btn btn-sm btn-primary" onClick={() => changeFolder(() => api.open())}>Open Folder</button>
+				{recent.length > 0 && (
+					<select className="form-select form-select-sm w-auto mw-100" aria-label="Open Recent" value=""
+						onChange={(event) => {
+							const path = event.target.value;
+							void changeFolder(() => api.openRecent(path));
+						}}>
+						<option value="" disabled>Open Recent</option>
+						{recent.map((path) => <option key={path} value={path}>{path}</option>)}
+					</select>
+				)}
 				{folder && <button className="btn btn-sm btn-light" onClick={() => changeFolder(() => api.close())}>Close Folder</button>}
 			</fieldset>
 			{name !== null && (
@@ -71,6 +96,7 @@ function App() {
 					<button type="button" className="btn btn-sm btn-light" disabled={busy} onClick={() => setName(null)}>Cancel</button>
 				</form>
 			)}
+			{warning && <p role="status">{warning}</p>}
 			{connectionError && <p role="status">{connectionError}</p>}
 			{error && <p role="alert">{error}</p>}
 			{folder && <p className="small text-secondary text-break">{folder.path}</p>}

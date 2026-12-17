@@ -11,6 +11,16 @@ namespace Backend.Controllers
         [HttpGet]
         public IActionResult Get() => new JsonResult(folder.Current);
 
+        [HttpGet("recent")]
+        public IActionResult Recent() => Ok(new { paths = folder.Recent, warning = folder.Warning });
+
+        [HttpPost("recent")]
+        public IActionResult OpenRecent([FromBody] string path)
+        {
+            folder.OpenRecent(path);
+            return Get();
+        }
+
         [HttpPost("open")]
         public async Task<IActionResult> Open()
         {

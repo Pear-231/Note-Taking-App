@@ -14,6 +14,7 @@ it("opens and closes the selected folder", async () => {
 	const folder = { id: "1", path: "C:\\Notes", revision: 0 };
 	let current: typeof folder | null = null;
 	vi.stubGlobal("fetch", async (url: string) => {
+		if (url === "/api/filesystem/recent") return Response.json({ paths: [], warning: null });
 		if (url === "/api/filesystem/open") current = folder;
 		if (url === "/api/filesystem/close") current = null;
 		if (url.startsWith("/api/tree"))
@@ -36,6 +37,7 @@ it("opens and closes the selected folder", async () => {
 it("refreshes the tree after an external change", async () => {
 	let revision = 0;
 	vi.stubGlobal("fetch", async (url: string) => {
+		if (url === "/api/filesystem/recent") return Response.json({ paths: [], warning: null });
 		if (url === "/api/filesystem") return Response.json({ id: "1", path: "Notes", revision });
 		return Response.json([{ id: "2", name: revision ? "New.md" : "Old.md", treeNodeType: "Note", hasChildren: false }]);
 	});
@@ -45,4 +47,22 @@ it("refreshes the tree after an external change", async () => {
 	revision++;
 	await screen.findByText("New.md", {}, { timeout: 3000 });
 	expect(screen.queryByText("Old.md")).toBeNull();
+});
+
+it("opens a recently used folder without another dialog", async () => {
+	const user = userEvent.setup();
+	const folder = { id: "1", path: "C:\\History", revision: 0 };
+	let opened = false;
+	vi.stubGlobal("fetch", async (url: string, options?: RequestInit) => {
+		if (url === "/api/filesystem/recent") {
+			if (!options) return Response.json({ paths: [folder.path], warning: null });
+			opened = options.method === "POST" && options.body === JSON.stringify(folder.path);
+		}
+		if (url.startsWith("/api/tree")) return Response.json([]);
+		return Response.json(opened ? folder : null);
+	});
+
+	render(<App />);
+	await user.selectOptions(await screen.findByRole("combobox", { name: "Open Recent" }), folder.path);
+	expect(await screen.findByRole("button", { name: "Close Folder" })).toBeTruthy();
 });
