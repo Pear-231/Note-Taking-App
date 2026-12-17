@@ -66,3 +66,29 @@
 .empty button:first-of-type:hover {
 	background: #026ec1;
 }
+
+.activity {
+	display: flex;
+	flex-direction: column;
+	border-right: 1px solid var(--border);
+}
+
+.activity button {
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 46px;
+	border: 0;
+	border-left: 2px solid transparent;
+	border-radius: 0;
+	background: transparent;
+	color: var(--muted);
+}
+
+.activity button:hover, .activity button[aria-pressed=true] {
+	color: var(--text);
+}
+
+.activity button[aria-pressed=true] {
+	border-left-color: var(--focus);
+}

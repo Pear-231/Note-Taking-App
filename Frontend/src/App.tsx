@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
+import { SearchPanel } from "./search/SearchPanel";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { FileSystemApi, type FolderState } from "./api/fileSystemApi";
 import { watchFolder, type FileChange } from "./api/folderNotifications";
 import { FilesApi } from "./api/filesApi";
@@ -15,6 +16,12 @@ import styles from "./App.module.css";
 const api = new FileSystemApi();
 
 function App() {
+	const [searching, setSearching] = useState(false);
+	const searchInput = useRef<HTMLInputElement>(null);
+	function showExplorer() {
+		setSearching(false);
+		setVisible(true);
+	}
 	const [visible, setVisible] = useState(true);
 	const [folder, setFolder] = useState<FolderState | null>(null);
 	const [manager, setManager] = useState(() => new EditorManager(new FilesApi("")));
@@ -100,7 +107,7 @@ function App() {
 	async function changeFolder(action: () => Promise<FolderState | null>) {
 		if (!await manager.prepareClose()) return;
 		const version = manager.snapshot();
-		setVisible(true);
+		showExplorer();
 		setBusy(true);
 		setError("");
 		try {
@@ -120,7 +127,7 @@ function App() {
 	}
 
 	function newFolder() {
-		setVisible(true);
+		showExplorer();
 		setName("");
 	}
 
@@ -129,6 +136,11 @@ function App() {
 	const create = new Command("New Folder", newFolder, disabled);
 	const open = new Command("Open Folder", () => changeFolder(() => api.open()), disabled, "Ctrl+O");
 	const close = new Command("Close Folder", () => changeFolder(() => api.close()), disabled || !folder);
+	const search = new Command("Search", () => {
+		setSearching(true);
+		setVisible(true);
+		requestAnimationFrame(() => searchInput.current?.select());
+	}, false, "Ctrl+Shift+F");
 	const toggle = new Command(visible ? "Hide Explorer" : "Show Explorer", () => setVisible(!visible), false, "Ctrl+B");
 	const copyFolder = new Command("Copy Folder Path", async () => {
 		try {
@@ -139,7 +151,7 @@ function App() {
 	}, !folder);
 	const openRecent = recent.map((path, index) => new Command(path, () => changeFolder(() => api.openRecent(path)),
 		disabled, undefined, index === 0 ? "Open Recent" : undefined));
-	useLayoutEffect(() => commands.register([open, close, toggle, copyFolder]));
+	useLayoutEffect(() => commands.register([open, close, toggle, search, copyFolder]));
 	useEffect(() => {
 		const handle = (event: KeyboardEvent) => commands.handleShortcut(event);
 		window.addEventListener("keydown", handle);
@@ -153,7 +165,7 @@ function App() {
 				<img src="/notes.svg" width="18" height="18" alt="" />
 				<MainMenu commands={commands} menus={{
 					File: ["New File", folder ? "New Folder" : create, "Add", open, ...openRecent, "Save", "Save As", "Save All", "Close Tab", "Close All", close],
-					Edit: ["Undo", "Redo", "Cut", "Copy", "Paste", "Select All", "Find", "Rename", "Delete", copyFolder],
+					Edit: ["Undo", "Redo", "Cut", "Copy", "Paste", "Select All", "Find", search, "Rename", "Delete", copyFolder],
 					Insert: ["Image"],
 					View: [toggle, "Collapse All"],
 				}} />
@@ -168,35 +180,53 @@ function App() {
 				</button>
 			</header>
 			<div className={styles.workspace}>
-				<ExplorerPanel visible={visible}>
-					{!folder && !loading && name === null && (
-						<div className={styles.empty}>
-							<p>No folder open</p>
-							<button disabled={disabled} onClick={open.run}>Open Folder</button>
-							<button disabled={disabled} onClick={create.run}>New Folder</button>
-						</div>
-					)}
-					{name !== null && (
-						<form onSubmit={(event) => {
-							event.preventDefault();
-							if (!busy && name.trim()) void changeFolder(() => api.create(name.trim()));
-						}}>
-							<input autoFocus required disabled={busy} aria-label="Folder name" placeholder="Folder name"
-								value={name} onChange={(event) => setName(event.target.value)} />
-							<button disabled={busy || !name.trim()}>Choose Location</button>
-							<button type="button" disabled={busy} onClick={() => setName(null)}>Cancel</button>
-						</form>
-					)}
+				<div className={styles.activity} role="toolbar" aria-label="Sidebar">
+					<button aria-label="File Explorer" title="File Explorer" aria-pressed={visible && !searching}
+						onClick={visible && !searching ? toggle.run : showExplorer}>
+						<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+							<path d="M6 17H3V2h11v3M8 7h8l5 5v10H8z M16 7v5h5" />
+						</svg>
+					</button>
+					<button aria-label="Search" title="Search (Ctrl+Shift+F)" aria-pressed={visible && searching}
+						onClick={visible && searching ? toggle.run : search.run}>
+						<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+							<circle cx="10" cy="10" r="7.5" /><path d="M15.5 15.5 22 22" />
+						</svg>
+					</button>
+				</div>
+				<ExplorerPanel visible={visible} searching={searching}>
 					{warning && <p role="status">{warning}</p>}
 					{connectionError && <p role="status">{connectionError}</p>}
 					{error && <p role="alert">{error}</p>}
 					{folder?.isUnavailable && <p role="alert">Folder unavailable. Waiting for it to return…</p>}
-					{folder && !folder.isUnavailable && (
-						<FileExplorerTree commands={commands} show={() => setVisible(true)} key={folder.id} folder={folder} revision={generation} parents={parents}
-							onOpen={(id, name) => {
-								if (TextDocument.supports(name)) manager.open(id, name);
-							}} />
-					)}
+					<SearchPanel key={folder?.id} root={folder?.isUnavailable ? undefined : folder?.id} manager={manager}
+						revision={generation} parents={parents} input={searchInput} visible={searching} />
+					<div hidden={searching}>
+						{!folder && !loading && name === null && (
+							<div className={styles.empty}>
+								<p>No folder open</p>
+								<button disabled={disabled} onClick={open.run}>Open Folder</button>
+								<button disabled={disabled} onClick={create.run}>New Folder</button>
+							</div>
+						)}
+						{name !== null && (
+							<form onSubmit={(event) => {
+								event.preventDefault();
+								if (!busy && name.trim()) void changeFolder(() => api.create(name.trim()));
+							}}>
+								<input autoFocus required disabled={busy} aria-label="Folder name" placeholder="Folder name"
+									value={name} onChange={(event) => setName(event.target.value)} />
+								<button disabled={busy || !name.trim()}>Choose Location</button>
+								<button type="button" disabled={busy} onClick={() => setName(null)}>Cancel</button>
+							</form>
+						)}
+						{folder && !folder.isUnavailable && (
+							<FileExplorerTree commands={commands} show={showExplorer} key={folder.id} folder={folder} revision={generation} parents={parents}
+								onOpen={(id, name) => {
+									if (TextDocument.supports(name)) manager.open(id, name);
+								}} />
+						)}
+					</div>
 				</ExplorerPanel>
 				<EditorArea commands={commands} manager={manager} />
 			</div>

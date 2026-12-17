@@ -207,13 +207,15 @@ export class EditorManager {
 		};
 	}
 
-	public open(id: string, name: string) {
+	public open(id: string, name: string, location?: TextDocument["location"]) {
 		const existing = this.tabs.find(tab => tab.id === id);
 		if (existing) {
+			existing.location = location;
 			this.activate(existing);
 			return;
 		}
 		const document = new TextDocument(id, name);
+		document.location = location;
 		this.tabs.push(document);
 		this.activate(document);
 		void this.reload(document);

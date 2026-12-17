@@ -49,7 +49,8 @@ export class CommandService {
 	public handleShortcut(event: KeyboardEvent) {
 		if (event.defaultPrevented || event.isComposing || event.repeat) return;
 		const target = event.target;
-		if (target instanceof HTMLElement && !target.closest("[data-source]")) {
+		const find = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f";
+		if (!find && target instanceof HTMLElement && !target.closest("[data-source]")) {
 			if (target.closest("input, [contenteditable], [role=menu]")) return;
 			if (target instanceof HTMLTextAreaElement && !target.readOnly) return;
 		}

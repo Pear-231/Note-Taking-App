@@ -152,6 +152,16 @@ export function SourceEditor({ document, manager, commands, changed, run }: Prop
 		};
 	}, [document, manager, run]);
 
+	useLayoutEffect(() => {
+		const location = document.takeLocation();
+		if (!location) return;
+		const element = location.field === "title" ? title.current : body.current;
+		if (!element || location.end > element.value.length) return;
+		element.focus();
+		element.setSelectionRange(location.start, location.end);
+		document.select(location);
+	});
+
 	function control(field: Field) {
 		return {
 			"data-source": true,

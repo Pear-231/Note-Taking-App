@@ -46,3 +46,42 @@
 .find button:hover, .input button:hover {
 	background: var(--hover);
 }
+
+.results {
+	padding: 0 6px;
+}
+
+.results section {
+	margin-bottom: 6px;
+}
+
+.results section button {
+	display: block;
+	width: 100%;
+	text-align: left;
+	background: transparent;
+	border: 0;
+	padding: 4px 6px;
+	overflow-wrap: anywhere;
+}
+
+.results section button:hover {
+	background: var(--hover);
+}
+
+.results section button[data-match] {
+	padding-left: 16px;
+}
+
+.results small {
+	color: var(--muted);
+}
+
+.results strong {
+	display: block;
+}
+
+.results mark {
+	color: var(--text);
+	background: #80662388;
+}

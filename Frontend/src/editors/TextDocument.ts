@@ -41,6 +41,7 @@ export class TextDocument {
 	public selectionEnd = 0;
 	public titleStart = 0;
 	public titleEnd = 0;
+	public location?: Selection;
 	public field: Field = "body";
 
 	public constructor(public id: string, public name: string) {}
@@ -60,6 +61,12 @@ export class TextDocument {
 	public get canUndo() { return this.past.length > 0; }
 	public get canRedo() { return this.future.length > 0; }
 
+
+	public takeLocation() {
+		const location = this.location;
+		this.location = undefined;
+		return location;
+	}
 
 	public select({ field, start, end }: Selection) {
 		this.field = field;
