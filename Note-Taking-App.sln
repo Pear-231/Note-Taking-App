@@ -5,6 +5,8 @@ VisualStudioVersion = 18.3.11408.92 d18.3
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Backend", "backend\Backend.csproj", "{A795A257-6A53-499F-AC00-2A9E31F4B01F}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Backend.Tests", "Backend.Tests\Backend.Tests.csproj", "{DD27F76D-9646-4784-A1B3-5594AE0A984F}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,6 +17,10 @@ Global
 		{A795A257-6A53-499F-AC00-2A9E31F4B01F}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A795A257-6A53-499F-AC00-2A9E31F4B01F}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{A795A257-6A53-499F-AC00-2A9E31F4B01F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DD27F76D-9646-4784-A1B3-5594AE0A984F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DD27F76D-9646-4784-A1B3-5594AE0A984F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DD27F76D-9646-4784-A1B3-5594AE0A984F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DD27F76D-9646-4784-A1B3-5594AE0A984F}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
