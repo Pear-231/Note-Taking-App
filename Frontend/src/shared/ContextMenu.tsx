@@ -1,14 +1,13 @@
 import { useLayoutEffect, useRef } from "react";
+import type { Command } from "../commands/Command";
 import styles from "./ContextMenu.module.css";
-
-export type MenuAction = { label: string; run: () => void; disabled?: boolean };
 
 type Props = {
 	label?: string;
 	x: number;
 	y: number;
 	close: () => void;
-	actions: MenuAction[];
+	actions: Command[];
 };
 
 export function ContextMenu({ label = "Explorer actions", x, y, close, actions }: Props) {

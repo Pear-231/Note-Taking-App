@@ -125,8 +125,8 @@ function App() {
 			<header className={styles.bar}>
 				<img src="/notes.svg" width="18" height="18" alt="" />
 				<MainMenu commands={commands} menus={{
-					File: ["New File", folder ? "New Folder" : create, open, ...openRecent, close],
-					Edit: ["Cut", "Paste", "Rename", "Delete", copyFolder],
+					File: ["New File", folder ? "New Folder" : create, open, ...openRecent, "Close Tab", "Close All", close],
+					Edit: ["Cut", "Copy", "Paste", "Rename", "Delete", copyFolder],
 					View: [toggle, "Collapse All"],
 				}} />
 				<span className={styles.title}>{title ? `${title} — Notes` : "Notes"}</span>
@@ -168,7 +168,7 @@ function App() {
 							onOpen={(id, name) => manager.open(id, name)} />
 					)}
 				</ExplorerPanel>
-				<EditorArea manager={manager} />
+				<EditorArea commands={commands} manager={manager} />
 			</div>
 		</main>
 	);

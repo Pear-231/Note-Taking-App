@@ -1,10 +1,26 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Command } from "../commands/Command";
+import type { CommandService } from "../commands/CommandService";
 import { ContextMenu } from "../shared/ContextMenu";
 import type { EditorManager } from "./EditorManager";
 import type { TextDocument } from "./TextDocument";
 import styles from "./EditorArea.module.css";
 
-function TextView({ document }: { document: TextDocument }) {
+type TextViewProps = {
+	document: TextDocument;
+	commands?: CommandService;
+	copy: (text: string) => void;
+};
+
+function TextView({ document, commands, copy }: TextViewProps) {
+	const [selection, setSelection] = useState("");
+	useLayoutEffect(() => commands?.register([
+		new Command("Copy", () => copy(selection), !selection, "Ctrl+C"),
+	]));
+	function select(element: HTMLTextAreaElement) {
+		document.rememberView(element);
+		setSelection(element.value.slice(element.selectionStart, element.selectionEnd));
+	}
 	const input = useRef<HTMLTextAreaElement>(null);
 
 	useEffect(() => {
@@ -16,19 +32,41 @@ function TextView({ document }: { document: TextDocument }) {
 
 	return (
 		<textarea ref={input} readOnly spellCheck={false} aria-label={document.name} value={document.text}
-			onSelect={event => document.rememberView(event.currentTarget)}
+			onFocus={event => select(event.currentTarget)}
+			onBlur={event => {
+				if (!(event.relatedTarget instanceof HTMLElement && event.relatedTarget.closest("nav"))) setSelection("");
+			}}
+			onSelect={event => select(event.currentTarget)}
 			onScroll={event => document.rememberView(event.currentTarget)} />
 	);
 }
 
-export function EditorArea({ manager }: { manager: EditorManager }) {
+export function EditorArea({ manager, commands }: { manager: EditorManager; commands?: CommandService }) {
 	useSyncExternalStore(manager.subscribe, manager.snapshot);
 	const active = manager.active;
 	const [menu, setMenu] = useState<{ tab: TextDocument; x: number; y: number } | null>(null);
 	const [error, setError] = useState("");
 	const target = menu?.tab;
 	const tabs = manager.documents;
-	const right = target ? tabs.slice(tabs.indexOf(target) + 1) : [];
+	function close(tab: TextDocument, label = "Close Tab") {
+		return new Command(label, () => manager.close(tab), !tabs.includes(tab), "Alt+W");
+	}
+
+	const closeAll = new Command("Close All", () => manager.close(...tabs), !tabs.length);
+	useLayoutEffect(() => commands?.register(active ? [close(active), closeAll] : []));
+
+	function contextActions(tab: TextDocument) {
+		const right = tabs.slice(tabs.indexOf(tab) + 1);
+		return [
+			close(tab, "Close"),
+			new Command("Close Others", () => manager.close(...tabs.filter(other => other !== tab)), tabs.length === 1),
+			new Command("Close to the Right", () => manager.close(...right), !right.length),
+			closeAll,
+			new Command("Copy Path", () => run(() => navigator.clipboard.writeText(tab.path)), !tab.path),
+			new Command("Copy Relative Path", () => run(() => navigator.clipboard.writeText(tab.relative)), !tab.relative),
+			new Command("Reveal in File Explorer", () => run(() => manager.reveal(tab)), !!tab.error),
+		];
+	}
 
 	async function run(action: () => Promise<unknown>) {
 		try {
@@ -62,7 +100,7 @@ export function EditorArea({ manager }: { manager: EditorManager }) {
 						}}
 						onMouseDown={event => { if (event.button === 1) event.preventDefault(); }}
 						onAuxClick={event => {
-							if (event.button === 1) manager.close(tab);
+							if (event.button === 1) close(tab).run();
 						}}>
 						<button role="tab" aria-selected={active === tab} title={tab.path || tab.name}
 							tabIndex={active === tab ? 0 : -1}
@@ -75,7 +113,7 @@ export function EditorArea({ manager }: { manager: EditorManager }) {
 								if (event.key === "Home") next = 0;
 								if (event.key === "End") next = tabs.length - 1;
 								if (event.key === "Delete") {
-									manager.close(tab);
+									close(tab).run();
 									requestAnimationFrame(() => strip.current?.querySelector<HTMLButtonElement>("[aria-selected=true]")?.focus());
 								}
 								if (next === index) return;
@@ -87,24 +125,17 @@ export function EditorArea({ manager }: { manager: EditorManager }) {
 							<span aria-hidden="true">{tab.name.toLowerCase().endsWith(".md") ? "M↓" : "≡"}</span>
 							{tab.name}
 						</button>
-						<button aria-label={`Close ${tab.name}`} title="Close" onClick={() => manager.close(tab)}>×</button>
+						<button aria-label={`Close ${tab.name}`} title="Close" onClick={close(tab).run}>×</button>
 					</div>
 				))}
 			</div>
 			{menu && target && tabs.includes(target) && <ContextMenu label="Tab actions" x={menu.x} y={menu.y}
-				close={() => setMenu(null)} actions={[
-					{ label: "Close", run: () => manager.close(target) },
-					{ label: "Close Others", disabled: tabs.length === 1, run: () => manager.close(...tabs.filter(tab => tab !== target)) },
-					{ label: "Close to the Right", disabled: !right.length, run: () => manager.close(...right) },
-					{ label: "Close All", run: () => manager.close(...tabs) },
-					{ label: "Copy Path", disabled: !target.path, run: () => run(() => navigator.clipboard.writeText(target.path)) },
-					{ label: "Copy Relative Path", disabled: !target.relative, run: () => run(() => navigator.clipboard.writeText(target.relative)) },
-					{ label: "Reveal in File Explorer", disabled: !!target.error, run: () => run(() => manager.reveal(target)) },
-				]} />}
+				close={() => setMenu(null)} actions={contextActions(target)} />}
 			{error && <p role="alert">{error} <button onClick={() => setError("")}>Dismiss</button></p>}
 			{active.error && <p role="alert">{active.error} <button onClick={() => manager.reload(active)}>Retry</button></p>}
 			{active.loading && <p role="status">Loading…</p>}
-			<TextView key={active.id} document={active} />
+			<TextView key={active.id} document={active} commands={commands}
+				copy={text => run(() => navigator.clipboard.writeText(text))} />
 		</section>
 	);
 }
