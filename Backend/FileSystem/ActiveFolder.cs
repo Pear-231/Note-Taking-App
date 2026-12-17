@@ -10,6 +10,7 @@ namespace Backend.FileSystem
         private readonly Dictionary<Guid, string> _paths = [];
         private readonly Dictionary<string, Guid> _ids = [];
         internal DocumentLocations Documents { get; private set; } = new();
+        private readonly Dictionary<Guid, string> _external = [];
         private DirectoryInfo? _root;
         private FolderState? _state;
         private FileSystemWatcher? _watcher;
@@ -76,6 +77,47 @@ namespace Backend.FileSystem
                 && File.Exists(Path.ChangeExtension(item.FullName, ".md")))
                 throw new IOException("Manage attachments through their note.");
             return item;
+        }
+
+        internal Guid RegisterCopy(FileInfo file, DirectoryInfo root)
+        {
+            if (IsInside(file, root))
+                return GetId(file);
+
+            foreach (var pair in _external)
+                if (pair.Value == file.FullName)
+                    return pair.Key;
+
+            var id = Guid.NewGuid();
+            _external.Add(id, file.FullName);
+            return id;
+        }
+
+        internal static bool IsInside(FileInfo file, DirectoryInfo root)
+        {
+            var relative = Path.GetRelativePath(root.FullName, file.FullName);
+            return !Path.IsPathRooted(relative) && !relative.StartsWith(".." + Path.DirectorySeparatorChar);
+        }
+
+        internal FileInfo RequireDocument(Guid id)
+        {
+            if (!_external.TryGetValue(id, out var path))
+                return Require(id) as FileInfo ?? throw new IOException("Select a file.");
+
+            var file = new FileInfo(path);
+            ValidateDestination(file);
+            if (!file.Exists)
+                throw new IOException("The saved copy is missing. Use Save As.");
+            return file;
+        }
+
+        internal static void ValidateDestination(FileInfo file)
+        {
+            if (file.LinkTarget != null)
+                throw new IOException("Choose a file that is not a link.");
+            for (var parent = file.Directory; parent != null; parent = parent.Parent)
+                if (!parent.Exists || parent.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                    throw new IOException("Select an accessible folder without links.");
         }
 
         public Guid GetId(FileSystemInfo item)
@@ -167,6 +209,7 @@ namespace Backend.FileSystem
                 Watch(folder);
                 _paths.Clear();
                 _ids.Clear();
+                _external.Clear();
                 Documents = new();
                 _root = new DirectoryInfo(Path.TrimEndingDirectorySeparator(folder.FullName));
                 _state = new FolderState(Guid.NewGuid(), _root.FullName, 0);
@@ -266,6 +309,7 @@ namespace Backend.FileSystem
             {
                 _paths.Clear();
                 _ids.Clear();
+                _external.Clear();
                 Documents = new();
                 _watcher?.Dispose();
                 _watcher = null;

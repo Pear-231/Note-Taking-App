@@ -16,6 +16,7 @@ namespace Backend.Tests
         {
             public string? Selection { get; set; }
             public Task<string?> SelectFolder(string description) => Task.FromResult(Selection);
+            public Task<string?> SaveFile(string name) => Task.FromResult(Selection);
             public Task<string?> SelectFile() => throw new NotSupportedException();
         }
 
@@ -24,6 +25,38 @@ namespace Backend.Tests
             private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory();
             public string Path => _folder.FullName;
             public void Dispose() => _folder.Delete(true);
+        }
+
+        [Test]
+        public async Task SaveAsAuthorisesOnlyTheChosenCopyUntilTheFolderChanges()
+        {
+            using var root = new TemporaryFolder();
+            using var outside = new TemporaryFolder();
+            var dialogs = new Dialogs();
+            using var folder = new ActiveFolder();
+            folder.Open(root.Path);
+            using var host = new WebApplicationFactory<TreeController>();
+            using var factory = host.WithWebHostBuilder(builder =>
+                builder.ConfigureServices(services => services.AddSingleton(folder).AddSingleton<IFileDialogService>(dialogs)));
+            using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+            client.DefaultRequestHeaders.Add("X-Notes-App", "1");
+            var url = $"/api/files/{folder.Current!.Id}";
+            var request = new FilesController.SaveAsRequest("Note.md", new DocumentContent("One", "utf-8", false), []);
+            using var cancelled = await client.PostAsJsonAsync($"{url}/save-as", request);
+            Assert.That(await cancelled.Content.ReadAsStringAsync(), Is.EqualTo("null"));
+            dialogs.Selection = Path.Combine(outside.Path, "Copy.md");
+            using var saved = await client.PostAsJsonAsync($"{url}/save-as", request);
+            saved.EnsureSuccessStatusCode();
+            var copy = (await saved.Content.ReadFromJsonAsync<Document>())!;
+            Assert.That(copy.Relative, Is.Empty);
+            Assert.That(folder.Find(copy.Id), Is.Null);
+            var update = new FilesController.SaveRequest(request.Content with { Text = "Two" }, copy.Revision);
+            using var edited = await client.PostAsJsonAsync($"{url}/{copy.Id}/save", update);
+            edited.EnsureSuccessStatusCode();
+            Assert.That(File.ReadAllText(dialogs.Selection), Is.EqualTo("Two"));
+            folder.Open(root.Path);
+            using var stale = await client.PostAsJsonAsync($"/api/files/{folder.Current!.Id}/{copy.Id}/save", update);
+            Assert.That(stale.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         }
 
         [Test]

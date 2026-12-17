@@ -1,4 +1,5 @@
 using Backend.FileSystem;
+using Backend.Services;
 using Microsoft.AspNetCore.Mvc;
 using System.Diagnostics;
 
@@ -21,12 +22,40 @@ namespace Backend.Controllers
         public SaveResult Save(Guid rootId, Guid id, SaveRequest request) =>
             folder.WithRoot(rootId, root =>
             {
-                var file = folder.Require(id) as FileInfo ?? throw new IOException("Select a file.");
+                var file = folder.RequireDocument(id);
                 var result = DocumentWriter.Write(file, request.Content, request.Revision);
-                if (!result.Conflict)
+                if (!result.Conflict && ActiveFolder.IsInside(file, root))
                     folder.Documents.Remember(file, root);
                 return result;
             });
+
+        public record SaveAsRequest(string Name, DocumentContent Content, string[] OpenPaths);
+
+        [HttpPost("save-as")]
+        public async Task<IActionResult> SaveAs(Guid rootId, SaveAsRequest request,
+            [FromServices] IFileDialogService dialogs, [FromServices] DocumentReader reader)
+        {
+            var name = folder.WithRoot(rootId, _ => Path.GetFileName(request.Name));
+            var path = await dialogs.SaveFile(name);
+            if (path == null)
+                return new JsonResult(null);
+
+            var file = new FileInfo(path);
+            ActiveFolder.ValidateDestination(file);
+            if (request.OpenPaths.Contains(file.FullName, StringComparer.OrdinalIgnoreCase))
+                throw new IOException("This file is open. Choose a different name or use Save.");
+
+            var revision = file.Exists ? DocumentContent.RevisionOf(System.IO.File.ReadAllBytes(file.FullName)) : null;
+            return folder.WithRoot(rootId, root =>
+            {
+                HttpContext.RequestAborted.ThrowIfCancellationRequested();
+                ActiveFolder.ValidateDestination(file);
+                if (DocumentWriter.Write(file, request.Content, revision).Conflict)
+                    throw new IOException("The destination changed. Choose Save As again.");
+                var id = folder.RegisterCopy(file, root);
+                return Ok(reader.Read(rootId, id, null));
+            });
+        }
 
         [HttpPost("create")]
         public Guid Create(Guid rootId, CreateRequest request) =>
@@ -64,7 +93,7 @@ namespace Backend.Controllers
                 if (!OperatingSystem.IsWindows())
                     throw new PlatformNotSupportedException("Reveal in File Explorer requires Windows.");
 
-                var item = folder.Require(id);
+                var item = folder.Find(id) ?? folder.RequireDocument(id);
                 var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
                 using var process = Process.Start(new ProcessStartInfo(explorer, $"/select,\"{item.FullName}\"")
                 {

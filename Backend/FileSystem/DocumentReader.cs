@@ -7,7 +7,7 @@ namespace Backend.FileSystem
         public Document Read(Guid rootId, Guid? id, string? relative) =>
             folder.WithRoot(rootId, root =>
             {
-                var file = id.HasValue ? folder.Require(id.Value) as FileInfo : Resolve(root, relative);
+                var file = id.HasValue ? folder.RequireDocument(id.Value) : Resolve(root, relative);
                 if (file == null || !file.Exists)
                     throw new IOException("This file is no longer available.");
 
@@ -17,9 +17,11 @@ namespace Backend.FileSystem
 
                 var bytes = File.ReadAllBytes(file.FullName);
                 var content = DocumentContent.Decode(bytes);
-                folder.Documents.Remember(file, root);
-                return new Document(folder.GetId(file), file.Name, file.FullName,
-                    Path.GetRelativePath(root.FullName, file.FullName), content.Text, content.Encoding,
+                var inside = ActiveFolder.IsInside(file, root);
+                if (inside)
+                    folder.Documents.Remember(file, root);
+                return new Document(id ?? folder.GetId(file), file.Name, file.FullName,
+                    inside ? Path.GetRelativePath(root.FullName, file.FullName) : "", content.Text, content.Encoding,
                     content.HasPreamble, DocumentContent.RevisionOf(bytes));
             });
 
