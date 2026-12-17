@@ -63,3 +63,15 @@ it("cuts a note and pastes it into another folder", async () => {
 	expect(request).toHaveBeenCalledWith("/api/files/rootId/rome/move",
 		expect.objectContaining({ body: JSON.stringify({ parentId: "archive" }) }));
 });
+
+it("requires confirmation before recycling a note", async () => {
+	const { user, request, note } = await renderExplorer();
+	const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+	vi.stubGlobal("confirm", confirm);
+	for (const approved of [false, true]) {
+		await user.pointer({ target: note, keys: "[MouseRight]" });
+		await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+		expect(request.mock.calls.some(([url]) => url.endsWith("/rome/recycle"))).toBe(approved);
+	}
+	expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Rome.md"));
+});

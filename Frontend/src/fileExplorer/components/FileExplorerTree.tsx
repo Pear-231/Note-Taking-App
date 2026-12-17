@@ -151,6 +151,17 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 		});
 	}
 
+	function recycle(id: string) {
+		const item = tree.getItemInstance(id);
+		const extra = item.isFolder() ? " and all its contents" : " and any associated attachments";
+		if (!window.confirm(`Move "${item.getItemName()}"${extra} to the Recycle Bin?`)) return;
+		void perform(async () => {
+			await files.recycle(id);
+			if (cutId === id) setCutId(null);
+			tree.setSelectedItems([]);
+		});
+	}
+
 	function actions(id: string | null): MenuAction[] {
 		const copy = async (relative: boolean) => {
 			const path = id ? await files.getPath(id) : { path: folder!.path, relative: "." };
@@ -165,6 +176,7 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 			...(id ? [{ label: "Cut", run: () => setCutId(id) }] : []),
 			...(create ? [{ label: "Paste", disabled: !cutId || cutId === id, run: () => paste(id) }] : []),
 			...(id ? [{ label: "Rename", run: () => startRename(id) }] : []),
+			...(id ? [{ label: "Delete", run: () => recycle(id) }] : []),
 			{ label: "Copy Path", run: () => perform(() => copy(false)) },
 			{ label: "Copy Relative Path", run: () => perform(() => copy(true)) },
 		];
