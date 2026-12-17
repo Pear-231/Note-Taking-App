@@ -23,6 +23,10 @@ export class FilesApi {
 		return this.client.postJson<boolean>(`${this.url}/${id}/recycle`);
 	}
 
+	public reveal(id: string) {
+		return this.client.postJson<boolean>(`${this.url}/${id}/reveal`);
+	}
+
 	public getPath(id: string) {
 		return this.client.getJson<{ path: string; relative: string }>(`${this.url}/${id}/path`);
 	}

@@ -1,5 +1,6 @@
 using Backend.FileSystem;
 using Microsoft.AspNetCore.Mvc;
+using System.Diagnostics;
 
 namespace Backend.Controllers
 {
@@ -37,6 +38,22 @@ namespace Backend.Controllers
             {
                 files.Recycle(folder.Require(id));
                 return true;
+            });
+
+        [HttpPost("{id:guid}/reveal")]
+        public bool Reveal(Guid rootId, Guid id) =>
+            folder.WithRoot(rootId, root =>
+            {
+                if (!OperatingSystem.IsWindows())
+                    throw new PlatformNotSupportedException("Reveal in File Explorer requires Windows.");
+
+                var item = folder.Require(id);
+                var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+                using var process = Process.Start(new ProcessStartInfo(explorer, $"/select,\"{item.FullName}\"")
+                {
+                    UseShellExecute = false
+                });
+                return process != null;
             });
 
         [HttpGet("{id:guid}/path")]

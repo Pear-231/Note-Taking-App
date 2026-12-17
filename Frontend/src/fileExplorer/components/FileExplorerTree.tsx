@@ -184,6 +184,7 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 			...(create ? [{ label: "Paste", disabled: !cutId || cutId === id, run: () => paste(id) }] : []),
 			...(id ? [{ label: "Rename", run: () => startRename(id) }] : []),
 			...(id ? [{ label: "Delete", run: () => recycle(id) }] : []),
+			...(id ? [{ label: "Reveal in File Explorer", run: () => perform(() => files.reveal(id)) }] : []),
 			{ label: "Copy Path", run: () => perform(() => copy(false)) },
 			{ label: "Copy Relative Path", run: () => perform(() => copy(true)) },
 		];
