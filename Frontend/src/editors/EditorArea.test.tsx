@@ -47,3 +47,28 @@ it("closes tabs to the right of the clicked tab", async () => {
 	expect(screen.getByDisplayValue("First")).toBeTruthy();
 	expect(screen.getAllByRole("tab")).toHaveLength(1);
 });
+
+it("restores paths, active tab and cursor per folder without storing text", async () => {
+	const files = new FilesApi("root");
+	vi.spyOn(files, "read").mockImplementation(async (id, relative = id) => ({
+		id: relative, name: relative, relative, path: "Notes/" + relative, text: "Private text",
+	}));
+	const first = new EditorManager(files);
+	const stop = first.trackSession("Notes");
+	first.open("A.md", "A.md");
+	first.open("B.md", "B.md");
+	first.activate(first.documents[0]);
+	await vi.waitFor(() => expect(first.active?.text).toBe("Private text"));
+	first.documents[0].selectionStart = 3;
+	first.documents[0].selectionEnd = 5;
+	stop();
+	expect(localStorage.getItem("notes.tabs:Notes")).not.toContain("Private text");
+	const next = new EditorManager(files);
+	const finish = next.trackSession("Notes");
+	await vi.waitFor(() => expect(next.active?.id).toBe("A.md"));
+	expect(next.documents.map(tab => tab.relative)).toEqual(["A.md", "B.md"]);
+	expect(next.active?.selectionStart).toBe(3);
+	expect(next.active?.selectionEnd).toBe(5);
+	finish();
+	localStorage.clear();
+});

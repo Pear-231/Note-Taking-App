@@ -9,6 +9,7 @@ vi.mock("./api/folderNotifications", () => ({ watchFolder: vi.fn(() => () => {})
 
 afterEach(() => {
 	cleanup();
+	localStorage.clear();
 	vi.unstubAllGlobals();
 });
 

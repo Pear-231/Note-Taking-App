@@ -30,6 +30,53 @@ export class EditorManager {
 		for (const listener of this.listeners) listener();
 	}
 
+	public trackSession(folder: string) {
+		const key = "notes.tabs:" + folder;
+		if (!this.tabs.length) {
+			try {
+				const session = JSON.parse(localStorage.getItem(key) ?? "null");
+				if (Array.isArray(session?.tabs)) {
+					const seen = new Set<string>();
+					for (const state of session.tabs) {
+						const path = state?.relative;
+						if (!path || typeof path !== "string" || seen.has(path)) continue;
+						seen.add(path);
+						const tab = new TextDocument("restore:" + path, path.split(/[\\/]/).pop()!);
+						tab.relative = path;
+						for (const field of ["selectionStart", "selectionEnd", "scrollTop", "scrollLeft"] as const)
+							if (Number.isFinite(state[field])) tab[field] = state[field];
+						this.tabs.push(tab);
+						this.history.push(tab);
+						void this.reload(tab);
+					}
+					const active = this.tabs.find(tab => tab.relative === session.active) ?? this.active;
+					if (active) this.activate(active);
+				}
+			} catch {
+				// Browser storage can be unavailable or contain an invalid session.
+			}
+		}
+
+		const save = () => {
+			const tabs = this.tabs.filter(tab => tab.relative).map(tab => ({
+				relative: tab.relative, selectionStart: tab.selectionStart, selectionEnd: tab.selectionEnd,
+				scrollTop: tab.scrollTop, scrollLeft: tab.scrollLeft,
+			}));
+			try {
+				localStorage.setItem(key, JSON.stringify({ tabs, active: this.active?.relative }));
+			} catch {
+				// Reading files still works when browser storage is disabled.
+			}
+		};
+		const unsubscribe = this.subscribe(save);
+		window.addEventListener("pagehide", save);
+		return () => {
+			unsubscribe();
+			window.removeEventListener("pagehide", save);
+			save();
+		};
+	}
+
 	public open(id: string, name: string) {
 		const existing = this.tabs.find(tab => tab.id === id);
 		if (existing) {

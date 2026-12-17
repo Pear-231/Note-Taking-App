@@ -15,6 +15,10 @@ function App() {
 	const [visible, setVisible] = useState(true);
 	const [folder, setFolder] = useState<FolderState | null>(null);
 	const manager = useMemo(() => new EditorManager(new FilesApi(folder?.id ?? "")), [folder?.id]);
+	useEffect(() => {
+		if (folder?.path) return manager.trackSession(folder.path);
+	}, [manager, folder?.path]);
+
 	const [recent, setRecent] = useState<string[]>([]);
 	const [warning, setWarning] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
