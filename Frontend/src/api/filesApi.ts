@@ -1,10 +1,23 @@
 import { HttpClient } from "./httpClient";
 
+export type DocumentData = {
+	id: string;
+	name: string;
+	path: string;
+	relative: string;
+	text: string;
+};
+
 export class FilesApi {
 	private readonly url: string;
 
 	public constructor(rootId: string, private readonly client = new HttpClient()) {
 		this.url = `/api/files/${rootId}`;
+	}
+
+	public read(id: string, relative?: string) {
+		const query = new URLSearchParams(relative ? { relative } : { id });
+		return this.client.getJson<DocumentData>(`${this.url}/document?${query}`);
 	}
 
 	public create(parentId: string | null, name: string, isFolder: boolean) {
