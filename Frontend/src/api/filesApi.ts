@@ -6,6 +6,8 @@ export type DocumentData = {
 	path: string;
 	relative: string;
 	text: string;
+	encoding?: string;
+	hasPreamble?: boolean;
 };
 
 export class FilesApi {
