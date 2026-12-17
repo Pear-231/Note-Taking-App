@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { StrictMode } from "react";
 import { appendText, findSource, source } from "./editors/editorTest";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -327,4 +328,50 @@ it("adds a mixed selection from File and opens only supported copies", async () 
 	expect(screen.getAllByRole("tab")).toHaveLength(2);
 	expect(screen.getByTitle("Notes/Export (1).md")).toBeTruthy();
 	expect(request.mock.calls.filter(([url]) => url.includes("/document?"))).toHaveLength(2);
+});
+
+it("opens an unopened title match and searches the draft instead of the saved text", async () => {
+	const user = userEvent.setup();
+	const entry = { id: "note", name: "Trip.md", relative: "Travel/Trip.md", text: "---\ntitle: Forum\n---\nWalk" };
+	vi.stubGlobal("fetch", async (url: string) => {
+		if (url.endsWith("/recent")) return Response.json({ paths: [] });
+		if (url === "/api/filesystem") return Response.json({ id: "1", path: "Notes" });
+		if (url.includes("/search?")) return Response.json({ entries: [entry], skipped: 0 });
+		if (url.includes("/document?")) return Response.json({ ...entry, path: "Notes/Travel/Trip.md" });
+		return Response.json([]);
+	});
+	render(<StrictMode><App /></StrictMode>);
+	await screen.findByTitle("Notes");
+	await user.keyboard("{Control>}{Shift>}f{/Shift}{/Control}");
+	const search = screen.getByLabelText("Search notes");
+	await user.type(search, "Forum");
+	await user.click(await screen.findByRole("button", { name: "Title Forum" }));
+	const title = await screen.findByLabelText<HTMLInputElement>("Note title");
+	await waitFor(() => expect(document.activeElement).toBe(title));
+	expect([title.selectionStart, title.selectionEnd]).toEqual([0, 5]);
+	await user.clear(title);
+	await user.type(title, "Senate");
+	expect(await screen.findByText("No matches")).toBeTruthy();
+	await user.clear(search);
+	await user.type(search, "senate");
+	expect(await screen.findByRole("button", { name: "Title Senate" })).toBeTruthy();
+});
+
+it("filters unopened folders and returns to a collapsed tree", async () => {
+	const user = userEvent.setup();
+	const parent = { id: "parent", name: "History", treeNodeType: "Folder", isFolder: true, hasChildren: true };
+	const child = { id: "note", name: "Republic.md", parent: parent.id, isFolder: false };
+	vi.stubGlobal("fetch", async (url: string) => {
+		if (url.endsWith("/recent")) return Response.json({ paths: [] });
+		if (url === "/api/filesystem") return Response.json({ id: "1", path: "Notes" });
+		if (url.endsWith("/search")) return Response.json({ entries: [parent, child], skipped: 0 });
+		return Response.json(url.includes("parentId") ? [child] : [parent]);
+	});
+	render(<App />);
+	await screen.findByRole("treeitem", { name: "History" });
+	await user.type(screen.getByLabelText("Filter files and folders"), "repub");
+	expect(await screen.findByRole("treeitem", { name: child.name })).toBeTruthy();
+	await user.keyboard("{Escape}");
+	await screen.findByRole("treeitem", { name: "History" });
+	expect(screen.queryByRole("treeitem", { name: child.name })).toBeNull();
 });

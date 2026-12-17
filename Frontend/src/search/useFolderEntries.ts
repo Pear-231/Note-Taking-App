@@ -15,14 +15,14 @@ const client = new HttpClient();
 
 export function useFolderEntries(root: string | undefined, revision: number, parents?: string[] | null, query?: string) {
 	const url = root ? `/api/files/${root}/search` + (query ? "?" + new URLSearchParams({ query }) : "") : "";
-	const [response, setResponse] = useState<{ url: string; data?: Results; error?: string }>();
+	const [response, setResponse] = useState<{ url: string; version?: number; data?: Results; error?: string }>();
 	useEffect(() => {
 		if (!url) return;
 		const controller = new AbortController();
 		const timer = setTimeout(async () => {
 			try {
 				const data = await client.getJson<Results>(url, controller.signal);
-				if (!controller.signal.aborted) setResponse({ url, data });
+				if (!controller.signal.aborted) setResponse(previous => ({ url, data, version: (previous?.version ?? 0) + 1 }));
 			} catch {
 				if (!controller.signal.aborted) setResponse({ url, error: "Could not search the folder." });
 			}

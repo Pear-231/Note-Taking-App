@@ -16,7 +16,7 @@ type Props = {
 };
 
 function snippet(text: string, match: Match) {
-	const start = Math.max(text.lastIndexOf("\n", match.start - 1) + 1, match.start - 45);
+	const start = match.start === 0 ? 0 : Math.max(text.lastIndexOf("\n", match.start - 1) + 1, match.start - 45);
 	const newline = text.indexOf("\n", match.end);
 	const end = Math.min(newline < 0 ? text.length : newline, match.end + 65);
 	return <>{text.slice(start, match.start)}<mark>{text.slice(match.start, match.end)}</mark>{text.slice(match.end, end)}</>;
@@ -39,6 +39,7 @@ export function SearchPanel({ manager, root, revision, parents, input, visible }
 				<small>{entry.relative}</small>
 			</button>
 			{matches.map(match => <button key={match.field + match.start} data-result data-match
+				aria-label={match.field === "title" ? "Title " + source.title : undefined}
 				onClick={() => manager.open(entry.id, entry.name, match)}>
 				{match.field === "title" && <small>Title </small>}
 				{snippet(source[match.field]!, match)}

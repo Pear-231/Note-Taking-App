@@ -36,7 +36,7 @@ export function FileExplorerTree({ revision = 0, ...props }: ExplorerProps & { r
 		{!filter ? <Tree {...props} key={revision} expandedItems={expandedItems} setExpandedItems={setExpandedItems} />
 			: !result ? <p role="status">{response?.error ?? "Filtering…"}</p>
 			: result.empty ? <p role="status">No matching files or folders</p>
-			: <FilteredTree {...props} key={filter} parents={null} result={result} />}
+			: <FilteredTree {...props} key={`${response?.version}:${filter}`} parents={null} result={result} />}
 	</>;
 }
 

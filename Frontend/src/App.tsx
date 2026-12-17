@@ -139,7 +139,7 @@ function App() {
 	const search = new Command("Search", () => {
 		setSearching(true);
 		setVisible(true);
-		requestAnimationFrame(() => searchInput.current?.select());
+		queueMicrotask(() => searchInput.current?.select());
 	}, false, "Ctrl+Shift+F");
 	const toggle = new Command(visible ? "Hide Explorer" : "Show Explorer", () => setVisible(!visible), false, "Ctrl+B");
 	const copyFolder = new Command("Copy Folder Path", async () => {
