@@ -41,7 +41,7 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 	const fileExplorerTreeBuilder = useMemo(() => new FileExplorerTreeBuilder(), []);
 
 	const details = useRef<HTMLDetailsElement>(null);
-	const [editing, setEditing] = useState<{ parent: string | null; isFolder: boolean; name: string } | null>(null);
+	const [editing, setEditing] = useState<{ renameId?: string; parent: string | null; isFolder: boolean; name: string } | null>(null);
 	const [saving, setSaving] = useState(false);
 	const [message, setMessage] = useState("");
 	const [menu, setMenu] = useState<{ x: number; y: number; id: string | null } | null>(null);
@@ -105,11 +105,21 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 		setEditing({ parent, isFolder, name: "" });
 	}
 
+	function startRename(id: string) {
+		const item = tree.getItemInstance(id);
+		setMessage("");
+		setEditing({ renameId: id, parent: id, name: item.getItemName(), isFolder: item.isFolder() });
+	}
+
 	function input(parent: string | null, level: number) {
 		if (!editing || editing.parent !== parent) return null;
 		return (
 			<input autoFocus className={styles.input} style={{ marginLeft: level * 14 + 22 }}
-				aria-label={editing.isFolder ? "New folder name" : "New file name"}
+				onFocus={event => {
+					const extension = editing.name.lastIndexOf(".");
+					event.target.setSelectionRange(0, !editing.isFolder && extension > 0 ? extension : editing.name.length);
+				}}
+				aria-label={editing.renameId ? "Rename" : editing.isFolder ? "New folder name" : "New file name"}
 				value={editing.name} readOnly={saving}
 				onChange={event => setEditing({ ...editing, name: event.target.value })}
 				onBlur={() => { if (!saving) setEditing(null); }}
@@ -120,7 +130,9 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 					if (event.key !== "Enter" || !editing.name.trim()) return;
 					setSaving(true);
 					void perform(async () => {
-						const id = await files.create(parent, editing.name, editing.isFolder);
+						const id = editing.renameId
+							? await files.rename(editing.renameId, editing.name)
+							: await files.create(parent, editing.name, editing.isFolder);
 						tree.setSelectedItems([id]);
 						setEditing(null);
 					}).finally(() => setSaving(false));
@@ -139,6 +151,7 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 				{ label: "New File", run: () => startCreate(id, false) },
 				{ label: "New Folder", run: () => startCreate(id, true) },
 			] : []),
+			...(id ? [{ label: "Rename", run: () => startRename(id) }] : []),
 			{ label: "Copy Path", run: () => perform(() => copy(false)) },
 			{ label: "Copy Relative Path", run: () => perform(() => copy(true)) },
 		];
@@ -151,27 +164,29 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 			{input(null, 0)}
 			{tree.getItems().map((item) => (
 				<Fragment key={item.getId()}>
-				<button
-					{...item.getProps()}
-					data-id={item.getId()}
-					className={styles.treeButton}
-					title={item.getItemName()}>
-					<span className={styles.guides} style={{ width: item.getItemMeta().level * 14 }} />
-					<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor">
-						{item.isFolder() && <path d={item.isExpanded() ? "M4 6l4 4 4-4" : "M6 4l4 4-4 4"} strokeWidth="1.4" />}
-					</svg>
-					<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
-						{item.isFolder() ? (
-							<path fill="var(--folder)" d={item.isExpanded()
-								? "M1 3h5l2 2h6v1H3l-2 7z M4 7h12l-2 6H2z"
-								: "M1 3h5l2 2h7v8H1z"} />
-						) : (
-							<path fill="none" stroke="currentColor" d="M3.5 1.5h6l3 3v10h-9z M9.5 1.5v3h3 M5.5 8h5 M5.5 10.5h4" />
-						)}
-					</svg>
-					<span className={styles.name}>{item.getItemName()}</span>
-				</button>
-				{input(item.getId(), item.getItemMeta().level + 1)}
+					{editing?.renameId !== item.getId() && (
+						<button
+							{...item.getProps()}
+							data-id={item.getId()}
+							className={styles.treeButton}
+							title={item.getItemName()}>
+							<span className={styles.guides} style={{ width: item.getItemMeta().level * 14 }} />
+							<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor">
+								{item.isFolder() && <path d={item.isExpanded() ? "M4 6l4 4 4-4" : "M6 4l4 4-4 4"} strokeWidth="1.4" />}
+							</svg>
+							<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+								{item.isFolder() ? (
+									<path fill="var(--folder)" d={item.isExpanded()
+										? "M1 3h5l2 2h6v1H3l-2 7z M4 7h12l-2 6H2z"
+										: "M1 3h5l2 2h7v8H1z"} />
+								) : (
+									<path fill="none" stroke="currentColor" d="M3.5 1.5h6l3 3v10h-9z M9.5 1.5v3h3 M5.5 8h5 M5.5 10.5h4" />
+								)}
+							</svg>
+							<span className={styles.name}>{item.getItemName()}</span>
+						</button>
+					)}
+					{input(item.getId(), item.getItemMeta().level + (editing?.renameId ? 0 : 1))}
 				</Fragment>
 			))}
 		</div>

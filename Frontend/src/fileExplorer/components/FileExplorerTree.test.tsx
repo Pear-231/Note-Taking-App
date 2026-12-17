@@ -29,3 +29,27 @@ it("expands a folder, moves focus and selects its note using the keyboard", asyn
 	await user.keyboard("{Control>}[Space]{/Control}");
 	expect(note.getAttribute("aria-selected")).toBe("true");
 });
+
+async function renderExplorer() {
+	const user = userEvent.setup();
+	const request = vi.fn(async (url: string, options?: RequestInit) => {
+		if (options?.method === "POST") return Response.json("result");
+		return Response.json(url.includes("?") ? [] : [
+			{ id: "archive", name: "Archive", treeNodeType: "Folder", hasChildren: false },
+			{ id: "rome", name: "Rome.md", treeNodeType: "Note", hasChildren: false },
+		]);
+	});
+	vi.stubGlobal("fetch", request);
+	render(<FileExplorerTree folder={{ id: "rootId", path: "Notes", revision: 0, isUnavailable: false }} />);
+	const note = await screen.findByText("Rome.md");
+	return { user, request, note };
+}
+
+it("selects the stem on rename and preserves the extension", async () => {
+	const { user, request, note } = await renderExplorer();
+	await user.pointer({ target: note, keys: "[MouseRight]" });
+	await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+	await user.keyboard("Republic{Enter}");
+	expect(request).toHaveBeenCalledWith("/api/files/rootId/rome/rename",
+		expect.objectContaining({ body: JSON.stringify("Republic.md") }));
+});
