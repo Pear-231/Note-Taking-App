@@ -1,4 +1,5 @@
 using Backend.Data;
+using Backend.FileSystem;
 using Backend.Services;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
@@ -16,6 +17,8 @@ builder.Services
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseInMemoryDatabase("NotesDb"));
 
+builder.Services.AddSingleton<ActiveFolder>();
+builder.Services.AddSingleton<FileSystemService>();
 builder.Services.AddSingleton<IFileDialogService, FileDialogService>();
 builder.Services.AddEndpointsApiExplorer();
 
