@@ -1,11 +1,14 @@
 import { HttpClient } from "./httpClient";
 
+export type DocumentContent = { text: string; encoding: string; hasPreamble: boolean };
+
 export type DocumentData = {
 	id: string;
 	name: string;
 	path: string;
 	relative: string;
 	text: string;
+	revision?: string;
 	encoding?: string;
 	hasPreamble?: boolean;
 };
@@ -20,6 +23,14 @@ export class FilesApi {
 	public read(id: string, relative?: string) {
 		const query = new URLSearchParams(relative ? { relative } : { id });
 		return this.client.getJson<DocumentData>(`${this.url}/document?${query}`);
+	}
+
+	public save(id: string, content: DocumentContent, revision: string) {
+		return this.client.postJson<{ revision: string; conflict: boolean }>(`${this.url}/${id}/save`, { content, revision });
+	}
+
+	public saveAs(name: string, content: DocumentContent, openPaths: string[]) {
+		return this.client.postJson<DocumentData | null>(`${this.url}/save-as`, { name, content, openPaths });
 	}
 
 	public create(parentId: string | null, name: string, isFolder: boolean) {

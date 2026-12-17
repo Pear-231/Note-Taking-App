@@ -69,3 +69,27 @@ it("keeps typing that happens during a reload and updates file identity", async 
 	doc.undo();
 	expect(doc.text).toBe("original");
 });
+
+it("acknowledges only the submitted draft, retains undo and checks the latest revision", async () => {
+	const files = new FilesApi("root");
+	const doc = new TextDocument("id", "Draft.md");
+	doc.apply({ id: "id", name: "Draft.md", text: "A", path: "Draft.md", relative: "Draft.md", revision: "1" });
+	const save = vi.spyOn(files, "save").mockResolvedValueOnce({ revision: "2", conflict: false })
+		.mockResolvedValueOnce({ revision: "3", conflict: true }).mockRejectedValueOnce(new Error("Offline"));
+	doc.edit("body", "AB", 2, 2, true);
+	const pending = doc.save(files);
+	doc.edit("body", "ABC", 3, 3, true);
+	expect(await pending).toBe(true);
+	expect(doc.dirty).toBe(true);
+	doc.undo();
+	expect(doc.body).toBe("AB");
+	expect(doc.dirty).toBe(false);
+	doc.redo();
+	expect(await doc.save(files)).toBe(false);
+	expect(save).toHaveBeenLastCalledWith("id", expect.objectContaining({ text: "ABC" }), "2");
+	expect(doc.conflictRevision).toBe("3");
+	expect(await doc.save(files, doc.conflictRevision)).toBe(false);
+	expect(doc.saveError).toBe("Offline");
+	expect(doc.dirty).toBe(true);
+	expect(doc.body).toBe("ABC");
+});

@@ -9,6 +9,12 @@ export class TextDocument {
 	private request = 0;
 	private source = new MarkdownSource("", false);
 	private markdown = false;
+	private revision = "";
+	private savedTitle: string | null = null;
+	private savedBody = "";
+	public saving = false;
+	public saveError = "";
+	public conflictRevision?: string;
 	private original = "";
 	private readonly past: Snapshot[] = [];
 	private readonly future: Snapshot[] = [];
@@ -38,7 +44,7 @@ export class TextDocument {
 	}
 
 	public get dirty() {
-		return this.title !== this.source.title || this.body !== this.source.body;
+		return this.title !== this.savedTitle || this.body !== this.savedBody;
 	}
 
 	public get canUndo() { return this.past.length > 0; }
@@ -96,6 +102,42 @@ export class TextDocument {
 		this.select(state);
 	}
 
+	public get content() {
+		return { text: this.text, encoding: this.encoding, hasPreamble: this.hasPreamble };
+	}
+
+	public async save(files: FilesApi, revision = this.revision) {
+		if (!this.loaded || this.saving) return false;
+		const content = this.content;
+		const { title, body } = this;
+		this.saving = true;
+		this.typing = undefined;
+		this.saveError = "";
+		this.request++;
+		this.loading = false;
+		try {
+			const result = await files.save(this.id, content, revision);
+			if (result.conflict) {
+				this.conflictRevision = result.revision;
+				this.externalChange = true;
+				return false;
+			}
+			this.conflictRevision = undefined;
+			this.externalChange = false;
+			this.error = "";
+			this.revision = result.revision;
+			this.original = content.text;
+			this.savedTitle = title;
+			this.savedBody = body;
+			return true;
+		} catch (error) {
+			this.saveError = error instanceof Error ? error.message : "Could not save this file.";
+			return false;
+		} finally {
+			this.saving = false;
+		}
+	}
+
 	public async load(files: FilesApi, relative?: string) {
 		const request = ++this.request;
 		this.loading = true;
@@ -110,7 +152,7 @@ export class TextDocument {
 		}
 	}
 
-	private apply(data: DocumentData) {
+	public apply(data: DocumentData) {
 		const markdown = data.name.toLowerCase().endsWith(".md");
 		const changed = !this.loaded || this.original !== data.text ||
 			markdown !== this.markdown;
@@ -119,16 +161,20 @@ export class TextDocument {
 		this.path = data.path;
 		this.relative = data.relative;
 		this.error = "";
-		this.externalChange = changed && this.dirty;
-		if (!changed || this.dirty) return;
-		this.loaded = true;
-		this.markdown = markdown;
+		if (this.saving) return;
+		this.externalChange = (changed || this.revision !== (data.revision ?? "")) && this.dirty;
+		if (this.dirty) return;
+		this.revision = data.revision ?? "";
+		this.conflictRevision = undefined;
 		this.encoding = data.encoding ?? "utf-8";
 		this.hasPreamble = data.hasPreamble ?? false;
+		if (!changed) return;
+		this.loaded = true;
+		this.markdown = markdown;
 		this.original = data.text;
 		this.source = new MarkdownSource(data.text, markdown);
-		this.title = this.source.title;
-		this.body = this.source.body;
+		this.savedTitle = this.title = this.source.title;
+		this.savedBody = this.body = this.source.body;
 		this.past.length = this.future.length = 0;
 		this.typing = undefined;
 	}
