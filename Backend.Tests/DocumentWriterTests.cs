@@ -6,6 +6,38 @@ namespace Backend.Tests
     public class DocumentWriterTests
     {
         [Test]
+        public async Task ReplacementKeepsTheOpenDocumentAtItsOriginalPath()
+        {
+            var root = Directory.CreateTempSubdirectory();
+            try
+            {
+                var file = new FileInfo(Path.Combine(root.FullName, "Draft.md"));
+                File.WriteAllText(file.FullName, "Before");
+                using var folder = new ActiveFolder();
+                folder.Open(root.FullName);
+                var rootId = folder.Current!.Id;
+                var original = new DocumentReader(folder).Read(rootId, null, file.Name);
+                var observed = new TaskCompletionSource<FileChange>(TaskCreationOptions.RunContinuationsAsynchronously);
+                folder.Changed += (_, change) =>
+                {
+                    if (change?.Previous == file.Name || change?.Relative == file.Name)
+                        observed.TrySetResult(change);
+                };
+                var updated = new DocumentContent("After", "utf-8", false);
+                var result = folder.WithRoot(rootId, _ => DocumentWriter.Write(file, updated, original.Revision));
+                var notification = await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.That(notification.Relative, Is.EqualTo(file.Name));
+                folder.WithRoot(rootId, _ => DocumentWriter.Write((FileInfo)folder.Require(original.Id),
+                    updated with { Text = "Again" }, result.Revision));
+                Assert.That(File.ReadAllText(file.FullName), Is.EqualTo("Again"));
+            }
+            finally
+            {
+                root.Delete(true);
+            }
+        }
+
+        [Test]
         public void RejectsStaleWritesAndAcceptsAnIdenticalRetry()
         {
             var root = Directory.CreateTempSubdirectory();

@@ -250,6 +250,17 @@ namespace Backend.FileSystem
                 _state = _state with { Revision = _state.Revision + 1 };
                 if (args is FileSystemEventArgs change)
                 {
+                    // Windows File.Replace briefly moves the original to a sibling ~RF*.TMP.
+                    // Once the replace completes, the document still belongs to the original path.
+                    if (OperatingSystem.IsWindows() && change is RenamedEventArgs replaced
+                        && replaced.FullPath.StartsWith(replaced.OldFullPath + "~RF", StringComparison.OrdinalIgnoreCase)
+                        && replaced.FullPath.EndsWith(".TMP", StringComparison.OrdinalIgnoreCase)
+                        && File.Exists(replaced.OldFullPath) && !File.Exists(replaced.FullPath))
+                    {
+                        NotifyParent(replaced.OldFullPath, new FileChange(_state.Id, replaced.OldName!, null));
+                        return;
+                    }
+
                     if (change.ChangeType == WatcherChangeTypes.Deleted)
                         Forget(change.FullPath);
                     if (change is RenamedEventArgs moved)
