@@ -1,6 +1,8 @@
 using Backend.FileSystem;
 using Backend.Services;
+using Markdig;
 using NUnit.Framework;
+using System.Text;
 
 namespace Backend.Tests
 {
@@ -26,6 +28,24 @@ namespace Backend.Tests
 
         [TearDown]
         public void TearDown() => _root.Delete(true);
+
+        [Test]
+        public void MovedAndRenamedNoteRendersWithRelativeImagesInMarkdig()
+        {
+            var note = new FileInfo(Path.Combine(_root.FullName, "Old Rome.md"));
+            var bytes = Convert.FromBase64String("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==");
+            File.WriteAllText(note.FullName, "");
+            var url = ImageAttachments.Insert(note, "Map #1.gif", new MemoryStream(bytes));
+            File.WriteAllText(note.FullName, $"![Map]({url})\r\n", Encoding.Unicode);
+            var archive = _root.CreateSubdirectory("Archive");
+            var moved = _files.Move(note, archive, note.Name);
+            var renamed = _files.Move(moved, archive, "New Rome.md");
+            var content = DocumentContent.Decode(File.ReadAllBytes(renamed.FullName));
+            Assert.That(content.Encoding, Is.EqualTo("utf-16"));
+            const string expected = "New%20Rome.assets/Map%20%231.gif";
+            Assert.That(Markdown.ToHtml(content.Text), Does.Contain($"src=\"{expected}\""));
+            Assert.That(File.ReadAllBytes(Path.Combine(archive.FullName, Uri.UnescapeDataString(expected))), Is.EqualTo(bytes));
+        }
 
         [TestCase("Book.md", "Book (1).md", "Book (2).md")]
         [TestCase("a.b.pdf", "a.b (1).pdf", "a.b (2).pdf")]
