@@ -19,7 +19,12 @@ export function EditorArea({ manager, commands }: { manager: EditorManager; comm
 	}
 
 	const closeAll = new Command("Close All", () => manager.close(...tabs), !tabs.length);
-	useLayoutEffect(() => commands?.register(active ? [close(active), closeAll] : []));
+	useLayoutEffect(() => commands?.register([
+		...(active ? [close(active), closeAll] : []),
+		new Command("Save", () => active && manager.save(active), !active?.dirty || active.saving, "Ctrl+S"),
+		new Command("Save As", () => active && manager.saveAs(active), !active?.loaded || active.saving, "Ctrl+Shift+S"),
+		new Command("Save All", () => manager.saveAll(), !manager.hasChanges || manager.saving),
+	]));
 
 	function contextActions(tab: TextDocument) {
 		const right = tabs.slice(tabs.indexOf(tab) + 1);
@@ -107,7 +112,8 @@ export function EditorArea({ manager, commands }: { manager: EditorManager; comm
 			{active.externalChange && <p role="alert">File changed on disk. Your copy is still open.</p>}
 			{active.loaded && <SourceEditor key={active.id} changed={() => manager.edited(active)} document={active} commands={commands}
 				run={run} />}
-			{manager.hasChanges && <div className={styles.notice} role="status">Unsaved changes · Saving is not available yet</div>}
+			{active.saveError && <p role="alert">{active.saveError}</p>}
+			{manager.saving && <div className={styles.notice} role="status">Saving…</div>}
 		</section>
 	);
 }

@@ -93,7 +93,7 @@ it("keeps separate title and body drafts while switching between identical filen
 	await user.click(screen.getByTitle("Notes/Second/Rome.md"));
 	expect(screen.getByDisplayValue("Rome")).toBeTruthy();
 	expect(screen.getByDisplayValue("Second draft")).toBeTruthy();
-	expect(screen.getByText(/Saving is not available/)).toBeTruthy();
+	expect(screen.getByLabelText("Unsaved changes")).toBeTruthy();
 });
 
 it("restores the edited field with per-tab undo and redo after switching", async () => {

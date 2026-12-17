@@ -61,3 +61,27 @@ it("cancels a group close before losing any tabs and only prompts for changed fi
 		vi.unstubAllGlobals();
 	}
 });
+
+it("opens Save As outside the folder and keeps both documents independently saveable", async () => {
+	const files = new FilesApi("root");
+	const original = { id: "a", name: "A.md", relative: "A.md", path: "Notes/A.md", text: "Before", revision: "1" };
+	vi.spyOn(files, "read").mockResolvedValue(original);
+	vi.spyOn(files, "saveAs").mockResolvedValueOnce(null).mockResolvedValueOnce({
+		...original, id: "b", name: "B.md", path: "Outside/B.md", relative: "", text: "Draft", revision: "2",
+	});
+	const save = vi.spyOn(files, "save").mockResolvedValue({ revision: "3", conflict: false });
+	const manager = new EditorManager(files);
+	manager.open("a", original.name);
+	await vi.waitFor(() => expect(manager.active?.loaded).toBe(true));
+	const tab = manager.active!;
+	tab.edit("body", "Draft", 5, 5);
+	await manager.saveAs(tab);
+	expect(manager.documents).toHaveLength(1);
+	await manager.saveAs(tab);
+	expect(manager.active?.id).toBe("b");
+	expect(tab.dirty).toBe(true);
+	expect(manager.active?.dirty).toBe(false);
+	manager.active!.edit("body", "More", 4, 4);
+	expect(await manager.saveAll()).toBe(true);
+	expect(save.mock.calls.map(([id, content]) => [id, content.text])).toEqual([["a", "Draft"], ["b", "More"]]);
+});

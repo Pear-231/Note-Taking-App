@@ -71,7 +71,11 @@ export class CommandService {
 		}
 
 		for (const command of this.commands.values()) {
-			if (command !== this.get(command.label) || command.disabled || command.shortcut !== shortcut) continue;
+			if (command !== this.get(command.label) || command.shortcut !== shortcut) continue;
+			if (command.disabled) {
+				if (shortcut === "Ctrl+S" || shortcut === "Ctrl+Shift+S") event.preventDefault();
+				continue;
+			}
 			const selector = this.targets.get(command);
 			if (selector && !(target instanceof HTMLElement && target.closest(selector))) return;
 			if (target instanceof HTMLTextAreaElement && shortcut === "Ctrl+C") return;

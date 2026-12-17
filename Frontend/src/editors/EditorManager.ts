@@ -38,11 +38,57 @@ export class EditorManager {
 		return this.tabs.some(tab => tab.dirty);
 	}
 
+	public get saving() {
+		return this.tabs.some(tab => tab.saving);
+	}
+
+	public async save(tab: TextDocument, revision?: string) {
+		if (!this.tabs.includes(tab) || tab.saving) return false;
+		const pending = tab.save(this.files, revision);
+		this.notify();
+		const success = await pending;
+		if (!success) this.activate(tab);
+		else this.notify();
+		return success;
+	}
+
+	public async saveAll(documents: readonly TextDocument[] = this.tabs) {
+		for (const tab of documents) {
+			if (tab.dirty && !await this.save(tab)) return false;
+		}
+		return !documents.some(tab => tab.dirty);
+	}
+
+	public async saveAs(tab: TextDocument) {
+		if (tab.saving || !tab.loaded) return;
+		tab.saving = true;
+		tab.saveError = "";
+		this.notify();
+		try {
+			const data = await this.files.saveAs(tab.name, tab.content, this.tabs.map(item => item.path).filter(Boolean));
+			if (!data) return;
+			let copy = this.tabs.find(item => item.id === data.id);
+			if (!copy) {
+				copy = new TextDocument(data.id, data.name);
+				this.tabs.push(copy);
+			}
+			copy.apply(data);
+			this.activate(copy);
+		} catch (error) {
+			tab.saveError = error instanceof Error ? error.message : "Could not save a copy.";
+			this.activate(tab);
+		} finally {
+			tab.saving = false;
+			this.notify();
+		}
+	}
+
 	public confirmDiscard(documents: readonly TextDocument[] = this.tabs) {
+		if (documents.some(tab => tab.saving)) return false;
 		const dirty = documents.filter(tab => tab.dirty);
 		if (!dirty.length) return true;
 		const names = dirty.map(tab => tab.relative || tab.name).join("\n");
-		return window.confirm("Discard unsaved changes? Saving is not available yet.\n\n" + names);
+		return window.confirm("Discard unsaved changes?\n\n" + names);
 	}
 
 	public trackSession(folder: string) {
@@ -84,7 +130,7 @@ export class EditorManager {
 			}
 		};
 		const beforeUnload = (event: BeforeUnloadEvent) => {
-			if (!this.hasChanges) return;
+			if (!this.hasChanges && !this.saving) return;
 			event.preventDefault();
 			event.returnValue = true;
 		};

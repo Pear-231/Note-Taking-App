@@ -31,7 +31,7 @@ function App() {
 
 	const [parents, setParents] = useState<string[] | null>(null);
 	const synchronise = useEffectEvent((current: FolderState | null, changes?: FileChange[]) => {
-		if (current?.id !== folder?.id && manager.hasChanges) {
+		if (current?.id !== folder?.id && (manager.hasChanges || manager.saving)) {
 			if (!busy) setConnectionError("Folder changed elsewhere. Your unsaved edits are still open. Copy them before switching folders.");
 			return false;
 		}
@@ -142,7 +142,7 @@ function App() {
 			<header className={styles.bar}>
 				<img src="/notes.svg" width="18" height="18" alt="" />
 				<MainMenu commands={commands} menus={{
-					File: ["New File", folder ? "New Folder" : create, open, ...openRecent, "Close Tab", "Close All", close],
+					File: ["New File", folder ? "New Folder" : create, open, ...openRecent, "Save", "Save As", "Save All", "Close Tab", "Close All", close],
 					Edit: ["Undo", "Redo", "Cut", "Copy", "Paste", "Select All", "Rename", "Delete", copyFolder],
 					View: [toggle, "Collapse All"],
 				}} />
