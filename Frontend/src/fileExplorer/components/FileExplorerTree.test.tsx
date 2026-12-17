@@ -2,6 +2,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
+import { CommandService } from "../../commands/CommandService";
 import { FileExplorerTree } from "./FileExplorerTree";
 
 afterEach(() => {
@@ -40,7 +41,10 @@ async function renderExplorer() {
 		]);
 	});
 	vi.stubGlobal("fetch", request);
-	render(<FileExplorerTree folder={{ id: "rootId", path: "Notes", revision: 0, isUnavailable: false }} />);
+	const commands = new CommandService();
+	render(<div onKeyDown={event => commands.handleShortcut(event.nativeEvent)}>
+		<FileExplorerTree commands={commands} folder={{ id: "rootId", path: "Notes", revision: 0, isUnavailable: false }} />
+	</div>);
 	const note = await screen.findByText("Rome.md");
 	return { user, request, note };
 }

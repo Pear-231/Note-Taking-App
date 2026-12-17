@@ -235,7 +235,7 @@ function TreeItems({ commands, show, folder, onOpen, parents, expandedItems, set
 	}, saving);
 	useLayoutEffect(() => commands?.register([
 		current.file, current.folder, current.cut, current.paste, current.rename, current.remove, collapse,
-	]));
+	], "[role=treeitem]"));
 
 	const rows = (
 		<div
@@ -276,16 +276,7 @@ function TreeItems({ commands, show, folder, onOpen, parents, expandedItems, set
 	if (!folder) return rows;
 	return (
 		<div className={styles.root} onKeyDown={event => {
-			if (editing || menu || !(event.target instanceof HTMLElement)) return;
-			const id = event.target.closest<HTMLElement>("[data-id]")?.dataset.id ?? null;
-			const modifier = event.ctrlKey || event.metaKey;
-			if (event.key === "Escape") setCutId(null);
-			else if (id && event.key === "F2") current.rename.run();
-			else if (id && event.key === "Delete" && !event.repeat) current.remove.run();
-			else if (id && modifier && event.key.toLowerCase() === "x") current.cut.run();
-			else if (modifier && event.key.toLowerCase() === "v" && cutId) current.paste.run();
-			else return;
-			event.preventDefault();
+			if (event.key === "Escape" && !editing && !menu) setCutId(null);
 		}} onContextMenu={event => {
 			if (event.target instanceof HTMLInputElement) return;
 			event.preventDefault();

@@ -3,6 +3,7 @@ import type { Command } from "./Command";
 export class CommandService {
 	private readonly commands = new Map<string, Command>();
 	private readonly listeners = new Set<() => void>();
+	private readonly targets = new Map<Command, string>();
 	private revision = 0;
 
 	public subscribe = (listener: () => void) => {
@@ -12,12 +13,17 @@ export class CommandService {
 
 	public snapshot = () => this.revision;
 
-	public register(commands: Command[]) {
-		for (const command of commands) this.commands.set(command.label, command);
+	public register(commands: Command[], targetSelector?: string) {
+		for (const command of commands) {
+			this.commands.set(command.label, command);
+			if (targetSelector) this.targets.set(command, targetSelector);
+		}
 		this.notify();
 		return () => {
-			for (const command of commands)
+			for (const command of commands) {
+				this.targets.delete(command);
 				if (this.get(command.label) === command) this.commands.delete(command.label);
+			}
 			this.notify();
 		};
 	}
@@ -28,6 +34,31 @@ export class CommandService {
 
 	public run(label: string) {
 		this.get(label)?.run();
+	}
+
+	public handleShortcut(event: KeyboardEvent) {
+		if (event.defaultPrevented || event.isComposing || event.repeat) return;
+		const target = event.target;
+		if (target instanceof HTMLElement) {
+			if (target.closest("input, [contenteditable], [role=menu]")) return;
+			if (target instanceof HTMLTextAreaElement && !target.readOnly) return;
+		}
+		const shortcut = [
+			event.ctrlKey || event.metaKey ? "Ctrl" : "",
+			event.altKey ? "Alt" : "",
+			event.shiftKey ? "Shift" : "",
+			event.key.length === 1 ? event.key.toUpperCase() : event.key,
+		].filter(Boolean).join("+");
+
+		for (const command of this.commands.values()) {
+			if (command.disabled || command.shortcut !== shortcut) continue;
+			const selector = this.targets.get(command);
+			if (selector && !(target instanceof HTMLElement && target.closest(selector))) return;
+			if (target instanceof HTMLTextAreaElement && shortcut === "Ctrl+C") return;
+			event.preventDefault();
+			command.run();
+			return;
+		}
 	}
 
 	private notify() {

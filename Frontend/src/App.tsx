@@ -118,6 +118,11 @@ function App() {
 	const openRecent = recent.map((path, index) => new Command(path, () => changeFolder(() => api.openRecent(path)),
 		disabled, undefined, index === 0 ? "Open Recent" : undefined));
 	useLayoutEffect(() => commands.register([open, close, toggle, copyFolder]));
+	useEffect(() => {
+		const handle = (event: KeyboardEvent) => commands.handleShortcut(event);
+		window.addEventListener("keydown", handle);
+		return () => window.removeEventListener("keydown", handle);
+	}, [commands]);
 	const title = folder?.path.split(/[\\/]/).filter(Boolean).pop();
 
 	return (
