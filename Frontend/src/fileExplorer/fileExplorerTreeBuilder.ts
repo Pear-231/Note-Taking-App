@@ -1,33 +1,33 @@
-import { NotesExplorerApi } from "../api/notesExplorerApi";
-import { NotesExplorerTreeNode, TreeNodeType } from "./models/notesExplorerTreeNode";
+import { FileExplorerApi } from "../api/fileExplorerApi";
+import { FileExplorerTreeNode, TreeNodeType } from "./models/fileExplorerTreeNode";
 
-export class NotesExplorerTreeBuilder {
-	private readonly notesExplorerApi: NotesExplorerApi;
+export class FileExplorerTreeBuilder {
+	private readonly fileExplorerApi: FileExplorerApi;
 
-	private readonly nodeLookup = new Map<string, NotesExplorerTreeNode>();
+	private readonly nodeLookup = new Map<string, FileExplorerTreeNode>();
 	private readonly childrenByNodeId = new Map<string, string[] | Promise<string[]>>();
 	private readonly maximumFoldersToPrefetchPerLoad = 10;
 
 	public static readonly rootNodeId = "root";
 	public static readonly loadingNodeName = "Loading...";
-	public static readonly rootNode = NotesExplorerTreeNode.create(NotesExplorerTreeBuilder.rootNodeId, "", TreeNodeType.Unknown, true);
+	public static readonly rootNode = FileExplorerTreeNode.create(FileExplorerTreeBuilder.rootNodeId, "", TreeNodeType.Unknown, true);
 
 	public constructor() {
-		this.notesExplorerApi = new NotesExplorerApi();
-		this.nodeLookup.set(NotesExplorerTreeBuilder.rootNodeId, NotesExplorerTreeBuilder.rootNode);
+		this.fileExplorerApi = new FileExplorerApi();
+		this.nodeLookup.set(FileExplorerTreeBuilder.rootNodeId, FileExplorerTreeBuilder.rootNode);
 	}
 
-	public createLoadingNodeData(): NotesExplorerTreeNode {
-		return NotesExplorerTreeNode.create("", NotesExplorerTreeBuilder.loadingNodeName, TreeNodeType.Unknown, false);
+	public createLoadingNodeData(): FileExplorerTreeNode {
+		return FileExplorerTreeNode.create("", FileExplorerTreeBuilder.loadingNodeName, TreeNodeType.Unknown, false);
 	}
 
-	public async getNode(nodeId: string): Promise<NotesExplorerTreeNode> {
+	public async getNode(nodeId: string): Promise<FileExplorerTreeNode> {
 		const existingNode = this.nodeLookup.get(nodeId);
 		if (existingNode) {
 			return existingNode;
 		}
 
-		const node = await this.notesExplorerApi.getNode(nodeId);
+		const node = await this.fileExplorerApi.getNode(nodeId);
 		this.nodeLookup.set(nodeId, node);
 		return node;
 	}
@@ -52,7 +52,7 @@ export class NotesExplorerTreeBuilder {
 			return cachedValue;
 		}
 
-		const parentNodeId = nodeId === NotesExplorerTreeBuilder.rootNodeId ? undefined : nodeId;
+		const parentNodeId = nodeId === FileExplorerTreeBuilder.rootNodeId ? undefined : nodeId;
 
 		const loadPromise = this.loadChildren(nodeId, parentNodeId);
 		this.childrenByNodeId.set(nodeId, loadPromise);
@@ -62,7 +62,7 @@ export class NotesExplorerTreeBuilder {
 
 	private async loadChildren(nodeId: string, parentNodeId?: string): Promise<string[]> {
 		try {
-			const childNodes = await this.notesExplorerApi.getChildrenNodes(parentNodeId);
+			const childNodes = await this.fileExplorerApi.getChildrenNodes(parentNodeId);
 
 			for (const childNode of childNodes) {
 				this.nodeLookup.set(childNode.id, childNode);
@@ -81,7 +81,7 @@ export class NotesExplorerTreeBuilder {
 		}
 	}
 
-	private prefetchNextLevel(childNodes: NotesExplorerTreeNode[]): void {
+	private prefetchNextLevel(childNodes: FileExplorerTreeNode[]): void {
 		const folderNodesToPrefetch = childNodes
 			.filter((childNode) => childNode.isFolder() && childNode.hasChildren)
 			.slice(0, this.maximumFoldersToPrefetchPerLoad);

@@ -2,7 +2,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import { NotesExplorerTree } from "./NotesExplorerTree";
+import { FileExplorerTree } from "./FileExplorerTree";
 
 afterEach(() => {
 	cleanup();
@@ -15,7 +15,7 @@ it("expands a folder, moves focus and selects its note using the keyboard", asyn
 		.mockResolvedValueOnce(Response.json([{ id: "history", name: "History", treeNodeType: "Folder", hasChildren: true }]))
 		.mockResolvedValueOnce(Response.json([{ id: "rome", name: "Rome", treeNodeType: "Note", hasChildren: false }]));
 	vi.stubGlobal("fetch", request);
-	render(<NotesExplorerTree />);
+	render(<FileExplorerTree />);
 
 	const folder = await screen.findByRole("treeitem", { name: "History" });
 	expect(screen.queryByRole("treeitem", { name: "Rome" })).toBeNull();

@@ -2,22 +2,22 @@ import { asyncDataLoaderFeature, hotkeysCoreFeature, selectionFeature } from "@h
 import { useTree } from "@headless-tree/react";
 import cn from "classnames";
 import { useMemo } from "react";
-import { NotesExplorerTreeNode } from "../models/notesExplorerTreeNode";
-import { NotesExplorerTreeBuilder } from "../notesExplorerTreeBuilder";
-import styles from "./NotesExplorerTree.module.css";
+import { FileExplorerTreeNode } from "../models/fileExplorerTreeNode";
+import { FileExplorerTreeBuilder } from "../fileExplorerTreeBuilder";
+import styles from "./FileExplorerTree.module.css";
 
-export function NotesExplorerTree() {
-	const notesExplorerTreeBuilder = useMemo(() => new NotesExplorerTreeBuilder(), []);
+export function FileExplorerTree() {
+	const fileExplorerTreeBuilder = useMemo(() => new FileExplorerTreeBuilder(), []);
 
-	const tree = useTree<NotesExplorerTreeNode>({
-		initialState: { expandedItems: [NotesExplorerTreeBuilder.rootNodeId] },
-		rootItemId: NotesExplorerTreeBuilder.rootNodeId,
+	const tree = useTree<FileExplorerTreeNode>({
+		initialState: { expandedItems: [FileExplorerTreeBuilder.rootNodeId] },
+		rootItemId: FileExplorerTreeBuilder.rootNodeId,
 		getItemName: (item) => item.getItemData().name,
-		isItemFolder: (item) => item.getId() === NotesExplorerTreeBuilder.rootNodeId || item.getItemData().isFolder(),
-		createLoadingItemData: () => notesExplorerTreeBuilder.createLoadingNodeData(),
+		isItemFolder: (item) => item.getId() === FileExplorerTreeBuilder.rootNodeId || item.getItemData().isFolder(),
+		createLoadingItemData: () => fileExplorerTreeBuilder.createLoadingNodeData(),
 		dataLoader: {
-			getItem: (nodeId) => notesExplorerTreeBuilder.getNode(nodeId),
-			getChildren: (nodeId) => notesExplorerTreeBuilder.getChildren(nodeId),
+			getItem: (nodeId) => fileExplorerTreeBuilder.getNode(nodeId),
+			getChildren: (nodeId) => fileExplorerTreeBuilder.getChildren(nodeId),
 		},
 		indent: 20,
 		features: [asyncDataLoaderFeature, selectionFeature, hotkeysCoreFeature],

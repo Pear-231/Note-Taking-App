@@ -4,7 +4,7 @@ export enum TreeNodeType {
 	Note = "Note",
 }
 
-export class NotesExplorerTreeNode {
+export class FileExplorerTreeNode {
 	public constructor(
 		public readonly id: string,
 		public readonly name: string,
@@ -12,8 +12,8 @@ export class NotesExplorerTreeNode {
 		public readonly hasChildren: boolean,
 	) {}
 
-	public static create(id: string, name: string, treeNodeType: TreeNodeType, hasChildren: boolean): NotesExplorerTreeNode {
-		return new NotesExplorerTreeNode(id, name, treeNodeType, hasChildren);
+	public static create(id: string, name: string, treeNodeType: TreeNodeType, hasChildren: boolean): FileExplorerTreeNode {
+		return new FileExplorerTreeNode(id, name, treeNodeType, hasChildren);
 	}
 
 	public isFolder(): boolean {

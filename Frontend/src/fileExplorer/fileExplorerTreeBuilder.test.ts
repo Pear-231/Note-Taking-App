@@ -1,17 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TreeNodeType } from "./models/notesExplorerTreeNode";
-import { NotesExplorerTreeBuilder } from "./notesExplorerTreeBuilder";
+import { TreeNodeType } from "./models/fileExplorerTreeNode";
+import { FileExplorerTreeBuilder } from "./fileExplorerTreeBuilder";
 
-describe("NotesExplorerTreeBuilder", () => {
-	const root = NotesExplorerTreeBuilder.rootNodeId;
+describe("FileExplorerTreeBuilder", () => {
+	const root = FileExplorerTreeBuilder.rootNodeId;
 	const childrenUrl = "/api/tree/nodes/children";
 	const folder = { id: "history", name: "History", treeNodeType: TreeNodeType.Folder, hasChildren: true };
 	const note = { id: "rome", name: "Rome", treeNodeType: TreeNodeType.Note, hasChildren: false };
-	let builder: NotesExplorerTreeBuilder;
+	let builder: FileExplorerTreeBuilder;
 	let request: ReturnType<typeof vi.fn<typeof fetch>>;
 
 	beforeEach(() => {
-		builder = new NotesExplorerTreeBuilder();
+		builder = new FileExplorerTreeBuilder();
 		request = vi.fn<typeof fetch>();
 		vi.stubGlobal("fetch", request);
 	});
