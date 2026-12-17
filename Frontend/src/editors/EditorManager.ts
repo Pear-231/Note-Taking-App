@@ -11,7 +11,12 @@ export class EditorManager {
 	private readonly listeners = new Set<() => void>();
 	private version = 0;
 
-	public constructor(private readonly files: FilesApi) {}
+	public constructor(private files: FilesApi) {}
+
+	public reconnect(files: FilesApi) {
+		this.files = files;
+		this.synchronise();
+	}
 
 	public get documents(): readonly TextDocument[] {
 		return this.tabs;

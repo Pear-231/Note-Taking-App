@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
 import { FileSystemApi, type FolderState } from "./api/fileSystemApi";
 import { watchFolder, type FileChange } from "./api/folderNotifications";
 import { FilesApi } from "./api/filesApi";
@@ -16,7 +16,16 @@ const api = new FileSystemApi();
 function App() {
 	const [visible, setVisible] = useState(true);
 	const [folder, setFolder] = useState<FolderState | null>(null);
-	const manager = useMemo(() => new EditorManager(new FilesApi(folder?.id ?? "")), [folder?.id]);
+	const [manager, setManager] = useState(() => new EditorManager(new FilesApi("")));
+
+	function selectFolder(current: FolderState | null, reconnect = false) {
+		if (current?.id !== folder?.id) {
+			const files = new FilesApi(current?.id ?? "");
+			if (reconnect && current && current.path === folder?.path) manager.reconnect(files);
+			else setManager(new EditorManager(files));
+		}
+		setFolder(current);
+	}
 	useEffect(() => {
 		if (folder?.path) return manager.trackSession(folder.path);
 	}, [manager, folder?.path]);
@@ -31,11 +40,12 @@ function App() {
 
 	const [parents, setParents] = useState<string[] | null>(null);
 	const synchronise = useEffectEvent((current: FolderState | null, changes?: FileChange[]) => {
-		if (current?.id !== folder?.id && (manager.hasChanges || manager.saving)) {
+		if (current?.path !== folder?.path && (manager.hasChanges || manager.saving)) {
 			if (!busy) setConnectionError("Folder changed elsewhere. Your unsaved edits are still open. Copy them before switching folders.");
 			return false;
 		}
 		if (current && current.id === folder?.id) manager.synchronise(changes);
+		selectFolder(current, true);
 		return true;
 	});
 	const [generation, setGeneration] = useState(0);
@@ -47,7 +57,6 @@ function App() {
 			if (cancelled || !synchronise(current, changed ? changes : undefined)) return;
 			sequence++;
 			setConnectionError("");
-			setFolder(current);
 			setLoading(false);
 			setParents(changed);
 			if (!changed) setGeneration(value => value + 1);
@@ -100,7 +109,7 @@ function App() {
 				return;
 			}
 			setConnectionError("");
-			setFolder(current);
+			selectFolder(current);
 			setName(null);
 		} catch (error) {
 			setError(error instanceof Error ? error.message : "Could not change folder.");

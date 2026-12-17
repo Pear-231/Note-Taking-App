@@ -233,3 +233,30 @@ it("protects dirty drafts on unload, cancelled folder changes and remote folder 
 	expect(screen.getByDisplayValue("Text")).toBeTruthy();
 	expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
 });
+
+it("retries against fresh IDs after reconnecting to the same folder without rebasing a draft", async () => {
+	const user = userEvent.setup();
+	const note = { id: "old", name: "A.md", text: "Text", relative: "A.md", path: "Notes/A.md", revision: "original" };
+	const request = vi.fn(async (url: string, options?: RequestInit) => {
+		if (url.endsWith("/recent")) return Response.json({ paths: [] });
+		if (url === "/api/filesystem") return Response.json({ id: "first", path: "Notes" });
+		if (url.endsWith("/old/save")) throw new Error("Offline");
+		if (url.endsWith("/new/save") && options?.method === "POST") return Response.json({ revision: "written", conflict: false });
+		if (url.includes("/document?")) return Response.json(url.includes("/second/")
+			? { ...note, id: "new", text: "Other", revision: "other" } : note);
+		return Response.json([{ ...note, treeNodeType: "Note", hasChildren: false }]);
+	});
+	vi.stubGlobal("fetch", request);
+	render(<App />);
+	await user.click(await screen.findByRole("treeitem", { name: "A.md" }));
+	await user.type(await screen.findByDisplayValue("Text"), " draft");
+	await user.keyboard("{Control>}s{/Control}");
+	await screen.findByText(/Offline/);
+	act(() => vi.mocked(watchFolder).mock.calls.at(-1)![0](
+		{ id: "second", path: "Notes", revision: 0, isUnavailable: false }, null
+	));
+	await screen.findByText(/File changed on disk/);
+	await user.click(screen.getByText("Retry Save"));
+	const call = request.mock.calls.find(([url]) => url === "/api/files/second/new/save");
+	expect(JSON.parse(call![1]!.body as string)).toMatchObject({ revision: "original", content: { text: "Text draft" } });
+});
