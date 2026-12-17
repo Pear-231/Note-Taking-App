@@ -5,6 +5,28 @@ namespace Backend.Tests
 {
     public class DocumentReaderTests
     {
+        [TestCase(true)]
+        [TestCase(false)]
+        public void RetainsUtf8PreambleAndLineEndings(bool preamble)
+        {
+            var root = Directory.CreateTempSubdirectory();
+            try
+            {
+                const string text = "Rōma\r\nSecond\n";
+                File.WriteAllText(Path.Combine(root.FullName, "Note.md"), text, new System.Text.UTF8Encoding(preamble));
+                using var folder = new ActiveFolder();
+                folder.Open(root.FullName);
+                var document = new DocumentReader(folder).Read(folder.Current!.Id, null, "Note.md");
+                Assert.That(document.Text, Is.EqualTo(text));
+                Assert.That(document.Encoding, Is.EqualTo("utf-8"));
+                Assert.That(document.HasPreamble, Is.EqualTo(preamble));
+            }
+            finally
+            {
+                root.Delete(true);
+            }
+        }
+
         [Test]
         [Platform("Win")]
         public void TracksDocumentMovesAcrossFolders()

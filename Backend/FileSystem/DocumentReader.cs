@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Backend.FileSystem
 {
-    public record Document(Guid Id, string Name, string Path, string Relative, string Text);
+    public record Document(Guid Id, string Name, string Path, string Relative, string Text, string Encoding, bool HasPreamble);
 
     public class DocumentReader(ActiveFolder folder)
     {
@@ -17,13 +17,15 @@ namespace Backend.FileSystem
                     && !file.Extension.Equals(".txt", StringComparison.OrdinalIgnoreCase))
                     throw new IOException("Only Markdown and plain text files can be opened.");
 
-                var text = File.ReadAllText(file.FullName, new UTF8Encoding(false, true));
+                using var reader = new StreamReader(file.FullName, new UTF8Encoding(false, true), true);
+                var text = reader.ReadToEnd();
                 if (text.Contains('\0'))
                     throw new IOException("This file contains binary data.");
 
                 folder.Documents.Remember(file, root);
                 return new Document(folder.GetId(file), file.Name, file.FullName,
-                    Path.GetRelativePath(root.FullName, file.FullName), text);
+                    Path.GetRelativePath(root.FullName, file.FullName), text, reader.CurrentEncoding.WebName,
+                    !reader.CurrentEncoding.Preamble.IsEmpty);
             });
 
         private static FileInfo Resolve(DirectoryInfo root, string? relative)
