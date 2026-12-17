@@ -125,9 +125,9 @@ function App() {
 			<header className={styles.bar}>
 				<img src="/notes.svg" width="18" height="18" alt="" />
 				<MainMenu commands={commands} menus={{
-					File: [create, open, ...openRecent, close],
-					Edit: [copyFolder],
-					View: [toggle],
+					File: ["New File", folder ? "New Folder" : create, open, ...openRecent, close],
+					Edit: ["Cut", "Paste", "Rename", "Delete", copyFolder],
+					View: [toggle, "Collapse All"],
 				}} />
 				<span className={styles.title}>{title ? `${title} — Notes` : "Notes"}</span>
 				<button className={styles.toggle} aria-label="Toggle Explorer" title="Toggle Explorer"
@@ -164,7 +164,7 @@ function App() {
 					{error && <p role="alert">{error}</p>}
 					{folder?.isUnavailable && <p role="alert">Folder unavailable. Waiting for it to return…</p>}
 					{folder && !folder.isUnavailable && (
-						<FileExplorerTree key={folder.id} folder={folder} revision={generation} parents={parents}
+						<FileExplorerTree commands={commands} show={() => setVisible(true)} key={folder.id} folder={folder} revision={generation} parents={parents}
 							onOpen={(id, name) => manager.open(id, name)} />
 					)}
 				</ExplorerPanel>

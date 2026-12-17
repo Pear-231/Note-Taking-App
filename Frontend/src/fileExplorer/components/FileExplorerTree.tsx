@@ -1,15 +1,19 @@
 import { asyncDataLoaderFeature, hotkeysCoreFeature, selectionFeature } from "@headless-tree/core";
 import { useTree } from "@headless-tree/react";
-import { type Dispatch, Fragment, type SetStateAction, useEffect, useMemo, useRef, useState } from "react";
+import { type Dispatch, Fragment, type SetStateAction, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FilesApi } from "../../api/filesApi";
 import type { FolderState } from "../../api/fileSystemApi";
+import { Command } from "../../commands/Command";
+import type { CommandService } from "../../commands/CommandService";
 import { ExplorerToolbar } from "./ExplorerToolbar";
-import { ContextMenu, type MenuAction } from "../../shared/ContextMenu";
+import { ContextMenu } from "../../shared/ContextMenu";
 import { FileExplorerTreeNode } from "../models/fileExplorerTreeNode";
 import { FileExplorerTreeBuilder } from "../fileExplorerTreeBuilder";
 import styles from "./FileExplorerTree.module.css";
 
 type ExplorerProps = {
+	commands?: CommandService;
+	show?: () => void;
 	folder?: FolderState;
 	parents?: string[] | null;
 	onOpen?: (id: string, name: string) => void;
@@ -41,8 +45,18 @@ function Tree(props: TreeProps) {
 	return <TreeItems {...props} onError={setError} />;
 }
 
-function TreeItems({ folder, onOpen, parents, expandedItems, setExpandedItems, onError }: TreeProps & { onError: (message: string) => void }) {
+function TreeItems({ commands, show, folder, onOpen, parents, expandedItems, setExpandedItems, onError }: TreeProps & { onError: (message: string) => void }) {
 	const fileExplorerTreeBuilder = useMemo(() => new FileExplorerTreeBuilder(), []);
+
+	const [focused, setFocused] = useState<string | null>(null);
+	useEffect(() => {
+		function focus(event: FocusEvent) {
+			if (!(event.target instanceof HTMLElement) || event.target.closest("nav")) return;
+			setFocused(event.target.closest<HTMLElement>("[data-id]")?.dataset.id ?? null);
+		}
+		document.addEventListener("focusin", focus);
+		return () => document.removeEventListener("focusin", focus);
+	}, []);
 
 	const details = useRef<HTMLDetailsElement>(null);
 	const [editing, setEditing] = useState<{ renameId?: string; parent: string | null; isFolder: boolean; name: string } | null>(null);
@@ -111,6 +125,7 @@ function TreeItems({ folder, onOpen, parents, expandedItems, setExpandedItems, o
 	}
 
 	function startCreate(parent: string | null, isFolder: boolean) {
+		show?.();
 		if (details.current) details.current.open = true;
 		if (parent) tree.getItemInstance(parent).expand();
 		setMessage("");
@@ -177,26 +192,50 @@ function TreeItems({ folder, onOpen, parents, expandedItems, setExpandedItems, o
 		});
 	}
 
-	function actions(id: string | null): MenuAction[] {
+	function actions(id: string | null, context = false) {
 		const copy = async (relative: boolean) => {
 			const path = id ? await files.getPath(id) : { path: folder!.path, relative: "." };
 			await navigator.clipboard.writeText(relative ? path.relative : path.path);
 		};
+		const parent = destination(id);
+		const blocked = saving || !!editing;
+		const inactive = blocked || (!context && !focused);
 		const create = !id || tree.getItemInstance(id).isFolder();
+		return {
+			file: new Command("New File", () => startCreate(parent, false), blocked),
+			folder: new Command("New Folder", () => startCreate(parent, true), blocked),
+			cut: new Command("Cut", () => setCutId(id), inactive || !id, "Ctrl+X"),
+			paste: new Command("Paste", () => paste(parent), inactive || !cutId || cutId === parent, "Ctrl+V"),
+			rename: new Command("Rename", () => id && startRename(id), inactive || !id, "F2"),
+			remove: new Command("Delete", () => id && recycle(id), inactive || !id, "Delete"),
+			reveal: new Command("Reveal in File Explorer", () => id && perform(() => files.reveal(id)), !id),
+			copy: new Command("Copy Path", () => perform(() => copy(false))),
+			relative: new Command("Copy Relative Path", () => perform(() => copy(true))),
+			create,
+		};
+	}
+
+	function contextActions(id: string | null) {
+		const item = actions(id, true);
 		return [
-			...(create ? [
-				{ label: "New File", run: () => startCreate(id, false) },
-				{ label: "New Folder", run: () => startCreate(id, true) },
-			] : []),
-			...(id ? [{ label: "Cut", run: () => setCutId(id) }] : []),
-			...(create ? [{ label: "Paste", disabled: !cutId || cutId === id, run: () => paste(id) }] : []),
-			...(id ? [{ label: "Rename", run: () => startRename(id) }] : []),
-			...(id ? [{ label: "Delete", run: () => recycle(id) }] : []),
-			...(id ? [{ label: "Reveal in File Explorer", run: () => perform(() => files.reveal(id)) }] : []),
-			{ label: "Copy Path", run: () => perform(() => copy(false)) },
-			{ label: "Copy Relative Path", run: () => perform(() => copy(true)) },
+			...(item.create ? [item.file, item.folder] : []),
+			...(id ? [item.cut] : []),
+			...(item.create ? [item.paste] : []),
+			...(id ? [item.rename, item.remove, item.reveal] : []),
+			item.copy, item.relative,
 		];
 	}
+
+	const target = tree.getItems().find(item => item.getId() === (focused ?? selectedItems[0]));
+	const current = actions(target?.getId() ?? null);
+	const collapse = new Command("Collapse All", () => {
+		setExpandedItems([FileExplorerTreeBuilder.rootNodeId]);
+		tree.setSelectedItems([]);
+		setEditing(null);
+	}, saving);
+	useLayoutEffect(() => commands?.register([
+		current.file, current.folder, current.cut, current.paste, current.rename, current.remove, collapse,
+	]));
 
 	const rows = (
 		<div
@@ -241,10 +280,10 @@ function TreeItems({ folder, onOpen, parents, expandedItems, setExpandedItems, o
 			const id = event.target.closest<HTMLElement>("[data-id]")?.dataset.id ?? null;
 			const modifier = event.ctrlKey || event.metaKey;
 			if (event.key === "Escape") setCutId(null);
-			else if (id && event.key === "F2") startRename(id);
-			else if (id && event.key === "Delete" && !event.repeat) recycle(id);
-			else if (id && modifier && event.key.toLowerCase() === "x") setCutId(id);
-			else if (modifier && event.key.toLowerCase() === "v" && cutId) paste(destination(id));
+			else if (id && event.key === "F2") current.rename.run();
+			else if (id && event.key === "Delete" && !event.repeat) current.remove.run();
+			else if (id && modifier && event.key.toLowerCase() === "x") current.cut.run();
+			else if (modifier && event.key.toLowerCase() === "v" && cutId) current.paste.run();
 			else return;
 			event.preventDefault();
 		}} onContextMenu={event => {
@@ -255,19 +294,13 @@ function TreeItems({ folder, onOpen, parents, expandedItems, setExpandedItems, o
 			if (id) tree.getItemInstance(id).setFocused();
 			setMenu({ x: event.clientX, y: event.clientY, id });
 		}}>
-			<ExplorerToolbar
-				create={isFolder => startCreate(destination(tree.getItems().find(item => item.isSelected())?.getId() ?? null), isFolder)}
-				collapse={() => {
-					setExpandedItems([FileExplorerTreeBuilder.rootNodeId]);
-					tree.setSelectedItems([]);
-					setEditing(null);
-				}} />
+			<ExplorerToolbar file={current.file} folder={current.folder} collapse={collapse} />
 			{message && <p role="alert">{message}</p>}
 			<details ref={details} open>
 				<summary title={folder.path}>{folder.path.split(/[\\/]/).filter(Boolean).pop()}</summary>
 				{rows}
 			</details>
-			{menu && <ContextMenu {...menu} close={() => setMenu(null)} actions={actions(menu.id)} />}
+			{menu && <ContextMenu {...menu} close={() => setMenu(null)} actions={contextActions(menu.id)} />}
 		</div>
 	);
 }
