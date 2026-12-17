@@ -155,7 +155,9 @@ function TreeItems({ commands, show, folder, onOpen, parents, expandedItems, set
 					if (saving || event.nativeEvent.isComposing) return;
 					if (event.key === "Escape") {
 						setEditing(null);
-						requestAnimationFrame(() => tree.updateDomFocus());
+						requestAnimationFrame(() => {
+							if (document.activeElement === document.body) tree.updateDomFocus();
+						});
 					}
 					if (event.key !== "Enter" || !editing.name.trim()) return;
 					setSaving(true);

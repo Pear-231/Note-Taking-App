@@ -186,3 +186,22 @@ it("disables document commands until a tab opens and keeps file shortcuts out of
 	await user.keyboard("{Control>}b{/Control}");
 	expect(screen.queryByRole("tree")).toBeNull();
 });
+
+it("keeps a newly opened menu focused after cancelling a filename", async () => {
+	const user = userEvent.setup();
+	vi.stubGlobal("fetch", async (url: string) => {
+		if (url.endsWith("/recent")) return Response.json({ paths: [] });
+		if (url === "/api/filesystem") return Response.json({ id: "1", path: "Notes" });
+		return Response.json([{ id: "note", name: "A.md", treeNodeType: "Note", hasChildren: false }]);
+	});
+	render(<App />);
+	await screen.findByRole("treeitem", { name: "A.md" });
+	await user.click(screen.getByRole("button", { name: "New File" }));
+	const frames: FrameRequestCallback[] = [];
+	vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
+	await user.keyboard("{Escape}");
+	await user.click(screen.getByText("View"));
+	expect(frames.length).toBeGreaterThan(0);
+	act(() => frames.forEach(callback => callback(0)));
+	expect(screen.getByRole("menuitem", { name: "Collapse All" })).toBeTruthy();
+});

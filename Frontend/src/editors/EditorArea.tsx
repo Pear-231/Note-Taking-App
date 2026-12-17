@@ -114,7 +114,10 @@ export function EditorArea({ manager, commands }: { manager: EditorManager; comm
 								if (event.key === "End") next = tabs.length - 1;
 								if (event.key === "Delete") {
 									close(tab).run();
-									requestAnimationFrame(() => strip.current?.querySelector<HTMLButtonElement>("[aria-selected=true]")?.focus());
+									requestAnimationFrame(() => {
+										if (document.activeElement === document.body)
+											strip.current?.querySelector<HTMLButtonElement>("[aria-selected=true]")?.focus();
+									});
 								}
 								if (next === index) return;
 								event.preventDefault();
