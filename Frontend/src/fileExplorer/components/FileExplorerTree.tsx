@@ -1,12 +1,29 @@
 import { asyncDataLoaderFeature, hotkeysCoreFeature, selectionFeature } from "@headless-tree/core";
 import { useTree } from "@headless-tree/react";
 import cn from "classnames";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { FileExplorerTreeNode } from "../models/fileExplorerTreeNode";
 import { FileExplorerTreeBuilder } from "../fileExplorerTreeBuilder";
 import styles from "./FileExplorerTree.module.css";
 
 export function FileExplorerTree() {
+	const [error, setError] = useState("");
+
+	if (error) {
+		return (
+			<div role="alert">
+				<p>{error}</p>
+				<button onClick={() => {
+					setError("");
+				}}>Retry</button>
+			</div>
+		);
+	}
+
+	return <Tree onError={setError} />;
+}
+
+function Tree({ onError }: { onError: (message: string) => void }) {
 	const fileExplorerTreeBuilder = useMemo(() => new FileExplorerTreeBuilder(), []);
 
 	const tree = useTree<FileExplorerTreeNode>({
@@ -17,7 +34,14 @@ export function FileExplorerTree() {
 		createLoadingItemData: () => fileExplorerTreeBuilder.createLoadingNodeData(),
 		dataLoader: {
 			getItem: (nodeId) => fileExplorerTreeBuilder.getNode(nodeId),
-			getChildren: (nodeId) => fileExplorerTreeBuilder.getChildren(nodeId),
+			getChildren: async (nodeId) => {
+				try {
+					return await fileExplorerTreeBuilder.getChildren(nodeId);
+				} catch (error) {
+					onError(error instanceof Error ? error.message : "Could not load folder.");
+					return [];
+				}
+			},
 		},
 		indent: 20,
 		features: [asyncDataLoaderFeature, selectionFeature, hotkeysCoreFeature],

@@ -53,7 +53,7 @@ function App() {
 			)}
 			{error && <p role="alert">{error}</p>}
 			{folder && <p className="small text-secondary text-break">{folder.path}</p>}
-			<FileExplorerTree />
+			{folder && <FileExplorerTree key={folder.id} />}
 		</main>
 	);
 }
