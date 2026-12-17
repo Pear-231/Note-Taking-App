@@ -29,6 +29,39 @@ namespace Backend.Tests
         }
 
         [Test]
+        public async Task AddsSelectedFilesToTheRequestedFolderAndReportsIndividualFailures()
+        {
+            using var root = new TemporaryFolder();
+            using var source = new TemporaryFolder();
+            using var folder = new ActiveFolder();
+            var archive = Directory.CreateDirectory(Path.Combine(root.Path, "Archive"));
+            folder.Open(root.Path);
+            var dialogs = new Dialogs();
+            using var host = new WebApplicationFactory<TreeController>();
+            using var factory = host.WithWebHostBuilder(builder =>
+                builder.ConfigureServices(services => services.AddSingleton(folder).AddSingleton<IFileDialogService>(dialogs)));
+            using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+            client.DefaultRequestHeaders.Add("X-Notes-App", "1");
+            var url = $"/api/files/{folder.Current!.Id}/add";
+            var destination = new { parentId = folder.GetId(archive) };
+            using var cancelled = await client.PostAsJsonAsync(url, destination);
+            Assert.That((await cancelled.Content.ReadFromJsonAsync<FilesController.AddResult>())!.Added, Is.Empty);
+            var note = Path.Combine(source.Path, "Notes.md");
+            var pdf = Path.Combine(source.Path, "Book.pdf");
+            File.WriteAllText(note, "Original");
+            File.WriteAllBytes(pdf, [0, 1, 2, 255]);
+            dialogs.Files = [note, Path.Combine(source.Path, "Missing.jpg"), pdf];
+            using var added = await client.PostAsJsonAsync(url, destination);
+            added.EnsureSuccessStatusCode();
+            var result = (await added.Content.ReadFromJsonAsync<FilesController.AddResult>())!;
+            Assert.That(result.Added.Select(file => file.Name), Is.EqualTo(new[] { "Notes.md", "Book.pdf" }));
+            Assert.That(result.Errors.Single(), Does.Contain("Missing.jpg"));
+            Assert.That(folder.Require(result.Added[0].Id).FullName, Is.EqualTo(Path.Combine(archive.FullName, "Notes.md")));
+            Assert.That(File.ReadAllBytes(Path.Combine(archive.FullName, "Book.pdf")), Is.EqualTo(File.ReadAllBytes(pdf)));
+            Assert.That(Directory.GetFiles(root.Path), Is.Empty);
+        }
+
+        [Test]
         public async Task SaveAsAuthorisesOnlyTheChosenCopyUntilTheFolderChanges()
         {
             using var root = new TemporaryFolder();

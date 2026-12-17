@@ -10,7 +10,7 @@ namespace Backend.Controllers
     public class FilesController(ActiveFolder folder, FileOperations files) : ControllerBase
     {
         public record CreateRequest(Guid? ParentId, string Name, bool IsFolder);
-        public record MoveRequest(Guid? ParentId);
+        public record DestinationRequest(Guid? ParentId);
 
         [HttpGet("document")]
         public Document Read(Guid rootId, [FromServices] DocumentReader reader, Guid? id, string? relative) =>
@@ -57,6 +57,35 @@ namespace Backend.Controllers
             });
         }
 
+        public record AddedFile(Guid Id, string Name);
+        public record AddResult(List<AddedFile> Added, List<string> Errors);
+
+        [HttpPost("add")]
+        public async Task<AddResult> Add(Guid rootId, DestinationRequest request, [FromServices] IFileDialogService dialogs)
+        {
+            folder.WithRoot(rootId, root => Parent(root, request.ParentId));
+            var selection = await dialogs.SelectFiles();
+            var result = new AddResult([], []);
+            foreach (var path in selection)
+            {
+                HttpContext.RequestAborted.ThrowIfCancellationRequested();
+                try
+                {
+                    var added = folder.WithRoot(rootId, root =>
+                    {
+                        var copy = files.Add(Parent(root, request.ParentId), new FileInfo(path));
+                        return new AddedFile(folder.GetId(copy), copy.Name);
+                    });
+                    result.Added.Add(added);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    result.Errors.Add($"{Path.GetFileName(path)}: {error.Message}");
+                }
+            }
+            return result;
+        }
+
         [HttpPost("create")]
         public Guid Create(Guid rootId, CreateRequest request) =>
             folder.WithRoot(rootId, root => folder.GetId(files.Create(Parent(root, request.ParentId), request.Name, request.IsFolder)));
@@ -71,7 +100,7 @@ namespace Backend.Controllers
             });
 
         [HttpPost("{id:guid}/move")]
-        public Guid Move(Guid rootId, Guid id, MoveRequest request) =>
+        public Guid Move(Guid rootId, Guid id, DestinationRequest request) =>
             folder.WithRoot(rootId, root =>
             {
                 var item = folder.Require(id);
