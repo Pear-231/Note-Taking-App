@@ -11,6 +11,10 @@ namespace Backend.Controllers
         public record CreateRequest(Guid? ParentId, string Name, bool IsFolder);
         public record MoveRequest(Guid? ParentId);
 
+        [HttpGet("document")]
+        public Document Read(Guid rootId, [FromServices] DocumentReader reader, Guid? id, string? relative) =>
+            reader.Read(rootId, id, relative);
+
         [HttpPost("create")]
         public Guid Create(Guid rootId, CreateRequest request) =>
             folder.WithRoot(rootId, root => folder.GetId(files.Create(Parent(root, request.ParentId), request.Name, request.IsFolder)));
