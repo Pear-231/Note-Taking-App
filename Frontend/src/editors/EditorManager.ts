@@ -30,6 +30,10 @@ export class EditorManager {
 		for (const listener of this.listeners) listener();
 	}
 
+	public edited(document: TextDocument) {
+		if (this.tabs.includes(document)) this.notify();
+	}
+
 	public get hasChanges() {
 		return this.tabs.some(tab => tab.dirty);
 	}
@@ -85,7 +89,13 @@ export class EditorManager {
 			event.returnValue = true;
 		};
 		window.addEventListener("beforeunload", beforeUnload);
-		const unsubscribe = this.subscribe(save);
+		let previous = "";
+		const unsubscribe = this.subscribe(() => {
+			const paths = JSON.stringify([this.active?.relative, ...this.tabs.map(tab => tab.relative)]);
+			if (previous === paths) return;
+			previous = paths;
+			save();
+		});
 		window.addEventListener("pagehide", save);
 		return () => {
 			unsubscribe();

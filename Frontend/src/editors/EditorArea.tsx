@@ -3,43 +3,9 @@ import { Command } from "../commands/Command";
 import type { CommandService } from "../commands/CommandService";
 import { ContextMenu } from "../shared/ContextMenu";
 import type { EditorManager } from "./EditorManager";
+import { SourceEditor } from "./SourceEditor";
 import type { TextDocument } from "./TextDocument";
 import styles from "./EditorArea.module.css";
-
-type TextViewProps = {
-	document: TextDocument;
-	commands?: CommandService;
-	copy: (text: string) => void;
-};
-
-function TextView({ document, commands, copy }: TextViewProps) {
-	const [selection, setSelection] = useState("");
-	useLayoutEffect(() => commands?.register([
-		new Command("Copy", () => copy(selection), !selection, "Ctrl+C"),
-	]));
-	function select(element: HTMLTextAreaElement) {
-		document.rememberView(element);
-		setSelection(element.value.slice(element.selectionStart, element.selectionEnd));
-	}
-	const input = useRef<HTMLTextAreaElement>(null);
-
-	useEffect(() => {
-		const element = input.current!;
-		element.setSelectionRange(document.selectionStart, document.selectionEnd);
-		element.scrollTop = document.scrollTop;
-		element.scrollLeft = document.scrollLeft;
-	}, [document, document.text]);
-
-	return (
-		<textarea ref={input} readOnly spellCheck={false} aria-label={document.name} value={document.text}
-			onFocus={event => select(event.currentTarget)}
-			onBlur={event => {
-				if (!(event.relatedTarget instanceof HTMLElement && event.relatedTarget.closest("nav"))) setSelection("");
-			}}
-			onSelect={event => select(event.currentTarget)}
-			onScroll={event => document.rememberView(event.currentTarget)} />
-	);
-}
 
 export function EditorArea({ manager, commands }: { manager: EditorManager; commands?: CommandService }) {
 	useSyncExternalStore(manager.subscribe, manager.snapshot);
@@ -127,6 +93,7 @@ export function EditorArea({ manager, commands }: { manager: EditorManager; comm
 							onClick={() => manager.activate(tab)}>
 							<span aria-hidden="true">{tab.name.toLowerCase().endsWith(".md") ? "M↓" : "≡"}</span>
 							{tab.name}
+							{tab.dirty && <span aria-label="Unsaved changes" className={styles.dirty}>●</span>}
 						</button>
 						<button aria-label={`Close ${tab.name}`} title="Close" onClick={close(tab).run}>×</button>
 					</div>
@@ -137,8 +104,10 @@ export function EditorArea({ manager, commands }: { manager: EditorManager; comm
 			{error && <p role="alert">{error} <button onClick={() => setError("")}>Dismiss</button></p>}
 			{active.error && <p role="alert">{active.error} <button onClick={() => manager.reload(active)}>Retry</button></p>}
 			{active.loading && <p role="status">Loading…</p>}
-			<TextView key={active.id} document={active} commands={commands}
-				copy={text => run(() => navigator.clipboard.writeText(text))} />
+			{active.externalChange && <p role="alert">File changed on disk. Your copy is still open.</p>}
+			{active.loaded && <SourceEditor key={active.id} changed={() => manager.edited(active)} document={active} commands={commands}
+				copy={text => run(() => navigator.clipboard.writeText(text))} />}
+			{manager.hasChanges && <div className={styles.notice} role="status">Unsaved changes · Saving is not available yet</div>}
 		</section>
 	);
 }

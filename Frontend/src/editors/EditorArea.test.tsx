@@ -20,9 +20,9 @@ function setup() {
 	return userEvent.setup();
 }
 
-it("shows full paths and opens the selected source read-only", async () => {
+it("shows full paths and allows editing the selected source", async () => {
 	const user = setup();
-	expect((await screen.findByDisplayValue("Second")).hasAttribute("readonly")).toBe(true);
+	expect((await screen.findByDisplayValue("Second")).hasAttribute("readonly")).toBe(false);
 	await user.click(screen.getByTitle("Notes/First/Rome.md"));
 	expect(screen.getByDisplayValue("First")).toBeTruthy();
 	expect(screen.getAllByRole("tab")).toHaveLength(2);
@@ -80,4 +80,18 @@ it("closes a background tab without changing the active editor", async () => {
 	await user.click(screen.getByRole("menuitem", { name: "Close" }));
 	expect(screen.getByDisplayValue("Second")).toBeTruthy();
 	expect(screen.getAllByRole("tab")).toHaveLength(1);
+});
+
+it("keeps separate title and body drafts while switching between identical filenames", async () => {
+	const user = setup();
+	await screen.findByDisplayValue("Second");
+	await user.type(screen.getByLabelText("Note title"), "Rome");
+	await user.type(screen.getByDisplayValue("Second"), " draft");
+	await user.click(screen.getByTitle("Notes/First/Rome.md"));
+	expect(screen.getByDisplayValue("First")).toBeTruthy();
+	expect(screen.queryByDisplayValue("Rome")).toBeNull();
+	await user.click(screen.getByTitle("Notes/Second/Rome.md"));
+	expect(screen.getByDisplayValue("Rome")).toBeTruthy();
+	expect(screen.getByDisplayValue("Second draft")).toBeTruthy();
+	expect(screen.getByText(/Saving is not available/)).toBeTruthy();
 });
