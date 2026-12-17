@@ -15,6 +15,19 @@ namespace Backend.Controllers
         public Document Read(Guid rootId, [FromServices] DocumentReader reader, Guid? id, string? relative) =>
             reader.Read(rootId, id, relative);
 
+        public record SaveRequest(DocumentContent Content, string Revision);
+
+        [HttpPost("{id:guid}/save")]
+        public SaveResult Save(Guid rootId, Guid id, SaveRequest request) =>
+            folder.WithRoot(rootId, root =>
+            {
+                var file = folder.Require(id) as FileInfo ?? throw new IOException("Select a file.");
+                var result = DocumentWriter.Write(file, request.Content, request.Revision);
+                if (!result.Conflict)
+                    folder.Documents.Remember(file, root);
+                return result;
+            });
+
         [HttpPost("create")]
         public Guid Create(Guid rootId, CreateRequest request) =>
             folder.WithRoot(rootId, root => folder.GetId(files.Create(Parent(root, request.ParentId), request.Name, request.IsFolder)));
