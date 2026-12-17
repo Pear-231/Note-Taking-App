@@ -29,10 +29,10 @@ it("opens and closes the selected folder", async () => {
 	expect(screen.queryByRole("tree")).toBeNull();
 	await user.click(open);
 	expect(await screen.findByRole("treeitem", { name: "Example.md" })).toBeTruthy();
-	expect(await screen.findByText(folder.path)).toBeTruthy();
+	expect(await screen.findByTitle(folder.path)).toBeTruthy();
 	await user.click(screen.getByText("File"));
 	await user.click(screen.getByRole("menuitem", { name: "Close Folder" }));
-	await waitFor(() => expect(screen.queryByText(folder.path)).toBeNull());
+	await waitFor(() => expect(screen.queryByTitle(folder.path)).toBeNull());
 	expect(screen.queryByRole("tree")).toBeNull();
 });
 

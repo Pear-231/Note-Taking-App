@@ -128,9 +128,13 @@ function App() {
 					{warning && <p role="status">{warning}</p>}
 					{connectionError && <p role="status">{connectionError}</p>}
 					{error && <p role="alert">{error}</p>}
-					{folder && <p>{folder.path}</p>}
 					{folder?.isUnavailable && <p role="alert">Folder unavailable. Waiting for it to return…</p>}
-					{folder && !folder.isUnavailable && <FileExplorerTree key={folder.id} revision={folder.revision} />}
+					{folder && !folder.isUnavailable && (
+						<details key={folder.id} open className={styles.root}>
+							<summary title={folder.path}>{title}</summary>
+							<FileExplorerTree revision={folder.revision} />
+						</details>
+					)}
 				</ExplorerPanel>
 				<section className={styles.editor} aria-label="Editor" />
 			</div>

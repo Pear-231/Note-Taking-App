@@ -1,6 +1,5 @@
 import { asyncDataLoaderFeature, hotkeysCoreFeature, selectionFeature } from "@headless-tree/core";
 import { useTree } from "@headless-tree/react";
-import cn from "classnames";
 import { type Dispatch, type SetStateAction, useMemo, useState } from "react";
 import { FileExplorerTreeNode } from "../models/fileExplorerTreeNode";
 import { FileExplorerTreeBuilder } from "../fileExplorerTreeBuilder";
@@ -53,7 +52,7 @@ function TreeItems({ expandedItems, setExpandedItems, onError }: TreeProps & { o
 				}
 			},
 		},
-		indent: 20,
+		indent: 14,
 		features: [asyncDataLoaderFeature, selectionFeature, hotkeysCoreFeature],
 	});
 
@@ -66,17 +65,21 @@ function TreeItems({ expandedItems, setExpandedItems, onError }: TreeProps & { o
 					{...item.getProps()}
 					key={item.getId()}
 					className={styles.treeButton}
-					style={{ paddingLeft: `${item.getItemMeta().level * 20}px` }}>
-					<div
-						className={cn(styles.treeItem, {
-							[styles.focused]: item.isFocused(),
-							[styles.expanded]: item.isExpanded(),
-							[styles.selected]: item.isSelected(),
-							[styles.folder]: item.isFolder(),
-						})}>
-						{item.getItemName()}
-						{item.isLoading() && " (loading...)"}
-					</div>
+					title={item.getItemName()}>
+					<span className={styles.guides} style={{ width: item.getItemMeta().level * 14 }} />
+					<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor">
+						{item.isFolder() && <path d={item.isExpanded() ? "M4 6l4 4 4-4" : "M6 4l4 4-4 4"} strokeWidth="1.4" />}
+					</svg>
+					<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+						{item.isFolder() ? (
+							<path fill="var(--folder)" d={item.isExpanded()
+								? "M1 3h5l2 2h6v1H3l-2 7z M4 7h12l-2 6H2z"
+								: "M1 3h5l2 2h7v8H1z"} />
+						) : (
+							<path fill="none" stroke="currentColor" d="M3.5 1.5h6l3 3v10h-9z M9.5 1.5v3h3 M5.5 8h5 M5.5 10.5h4" />
+						)}
+					</svg>
+					<span className={styles.name}>{item.getItemName()}</span>
 				</button>
 			))}
 		</div>
