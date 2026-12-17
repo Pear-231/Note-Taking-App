@@ -137,6 +137,8 @@ namespace Backend.FileSystem
                         try
                         {
                             Watch(_root);
+                            _paths.Clear();
+                            _ids.Clear();
                             _state = _state with { Revision = _state.Revision + 1, IsUnavailable = false };
                         }
                         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
@@ -200,12 +202,27 @@ namespace Backend.FileSystem
                 _state = _state with { Revision = _state.Revision + 1 };
                 if (args is FileSystemEventArgs change)
                 {
+                    if (change.ChangeType == WatcherChangeTypes.Deleted)
+                        Forget(change.FullPath);
+                    if (change is RenamedEventArgs moved)
+                        Forget(moved.OldFullPath);
                     NotifyParent(change.FullPath);
                     if (change is RenamedEventArgs rename)
                         NotifyParent(rename.OldFullPath);
                 }
                 else
                     Changed?.Invoke("*");
+            }
+        }
+
+        private void Forget(string path)
+        {
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            var prefix = path + Path.DirectorySeparatorChar;
+            foreach (var key in _ids.Keys.Where(key => key.Equals(path, comparison) || key.StartsWith(prefix, comparison)).ToArray())
+            {
+                if (_ids.Remove(key, out var id))
+                    _paths.Remove(id);
             }
         }
 

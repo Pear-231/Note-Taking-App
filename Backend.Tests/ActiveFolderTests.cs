@@ -6,6 +6,30 @@ namespace Backend.Tests
     public class ActiveFolderTests
     {
         [Test]
+        public void ReplacingAFolderInvalidatesOldSelectionsIncludingChildren()
+        {
+            var root = Directory.CreateTempSubdirectory();
+            try
+            {
+                using var active = new ActiveFolder();
+                var original = root.CreateSubdirectory("Archive");
+                var child = original.CreateSubdirectory("Rome");
+                active.Open(root.FullName);
+                var id = active.GetId(child);
+                Directory.Move(original.FullName, Path.Combine(root.FullName, "Other"));
+                root.CreateSubdirectory("Archive").CreateSubdirectory("Rome");
+
+                Assert.That(() => active.Current!.Revision, Is.GreaterThan(0L).After(5000, 25));
+                Assert.That(active.Find(id), Is.Null);
+                Assert.Throws<IOException>(() => active.Require(id));
+            }
+            finally
+            {
+                root.Delete(true);
+            }
+        }
+
+        [Test]
         public void DistinguishesAMissingRootFromAnEmptyFolderAndResumesWatching()
         {
             var root = Directory.CreateTempSubdirectory();

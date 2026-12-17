@@ -31,7 +31,9 @@ var app = builder.Build();
 app.Use(async (context, next) =>
 {
     var request = context.Request;
-    if (!request.Host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+    var localOrigin = Uri.TryCreate(request.Headers.Origin, UriKind.Absolute, out var origin) && origin.IsLoopback;
+    if (request.Path.StartsWithSegments("/api/changes") && request.Headers.ContainsKey("Origin") && !localOrigin
+        || !request.Host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
         && request.Host.Host is not ("127.0.0.1" or "[::1]")
         || context.Connection.RemoteIpAddress is { } remote && !System.Net.IPAddress.IsLoopback(remote)
         || HttpMethods.IsPost(request.Method) && request.Headers["X-Notes-App"] != "1")
