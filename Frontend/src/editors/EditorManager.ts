@@ -30,6 +30,17 @@ export class EditorManager {
 		for (const listener of this.listeners) listener();
 	}
 
+	public get hasChanges() {
+		return this.tabs.some(tab => tab.dirty);
+	}
+
+	public confirmDiscard(documents: readonly TextDocument[] = this.tabs) {
+		const dirty = documents.filter(tab => tab.dirty);
+		if (!dirty.length) return true;
+		const names = dirty.map(tab => tab.relative || tab.name).join("\n");
+		return window.confirm("Discard unsaved changes? Saving is not available yet.\n\n" + names);
+	}
+
 	public trackSession(folder: string) {
 		const key = "notes.tabs:" + folder;
 		if (!this.tabs.length) {
@@ -68,10 +79,17 @@ export class EditorManager {
 				// Reading files still works when browser storage is disabled.
 			}
 		};
+		const beforeUnload = (event: BeforeUnloadEvent) => {
+			if (!this.hasChanges) return;
+			event.preventDefault();
+			event.returnValue = true;
+		};
+		window.addEventListener("beforeunload", beforeUnload);
 		const unsubscribe = this.subscribe(save);
 		window.addEventListener("pagehide", save);
 		return () => {
 			unsubscribe();
+			window.removeEventListener("beforeunload", beforeUnload);
 			window.removeEventListener("pagehide", save);
 			save();
 		};
@@ -111,8 +129,12 @@ export class EditorManager {
 		await document.load(this.files, document.relative || undefined);
 		const duplicate = this.tabs.find(tab => tab !== document && tab.id === document.id);
 		if (duplicate && this.tabs.includes(document)) {
-			if (this.active === duplicate) this.activate(document);
-			this.close(duplicate);
+			const keep = duplicate.dirty ? duplicate : document;
+			const other = keep === duplicate ? document : duplicate;
+			if (!other.dirty) {
+				if (this.active === other) this.activate(keep);
+				this.close(other);
+			}
 		}
 		if (this.tabs.includes(document)) this.notify();
 	}
@@ -129,6 +151,7 @@ export class EditorManager {
 	}
 
 	public close(...documents: TextDocument[]) {
+		if (!this.confirmDiscard(documents)) return;
 		this.tabs = this.tabs.filter(tab => !documents.includes(tab));
 		this.history = this.history.filter(tab => !documents.includes(tab));
 		this.notify();

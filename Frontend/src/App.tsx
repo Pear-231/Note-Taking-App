@@ -31,7 +31,12 @@ function App() {
 
 	const [parents, setParents] = useState<string[] | null>(null);
 	const synchronise = useEffectEvent((current: FolderState | null, changes?: FileChange[]) => {
+		if (current?.id !== folder?.id && manager.hasChanges) {
+			if (!busy) setConnectionError("Folder changed elsewhere. Your unsaved edits are still open. Copy them before switching folders.");
+			return false;
+		}
 		if (current && current.id === folder?.id) manager.synchronise(changes);
+		return true;
 	});
 	const [generation, setGeneration] = useState(0);
 
@@ -39,7 +44,7 @@ function App() {
 		let cancelled = false;
 		let sequence = 0;
 		function apply(current: FolderState | null, changed: string[] | null, changes?: FileChange[]) {
-			synchronise(current, changed ? changes : undefined);
+			if (cancelled || !synchronise(current, changed ? changes : undefined)) return;
 			sequence++;
 			setConnectionError("");
 			setFolder(current);
@@ -83,11 +88,18 @@ function App() {
 	}, [folder?.id]);
 
 	async function changeFolder(action: () => Promise<FolderState | null>) {
+		if (!manager.confirmDiscard()) return;
+		const version = manager.snapshot();
 		setVisible(true);
 		setBusy(true);
 		setError("");
 		try {
 			const current = await action();
+			if (current?.id !== folder?.id && manager.snapshot() !== version && !manager.confirmDiscard()) {
+				setConnectionError("Folder changed. Copy your unsaved edits before switching folders.");
+				return;
+			}
+			setConnectionError("");
 			setFolder(current);
 			setName(null);
 		} catch (error) {
