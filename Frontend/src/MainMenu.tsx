@@ -1,14 +1,15 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Command } from "./commands/Command";
+import type { CommandService } from "./commands/CommandService";
 import styles from "./MainMenu.module.css";
 
-type Action = {
-	label: string;
-	heading?: string;
-	run: () => void;
-	disabled?: boolean;
+type Props = {
+	commands: CommandService;
+	menus: Record<string, (Command | string)[]>;
 };
 
-export function MainMenu({ menus }: { menus: Record<string, Action[]> }) {
+export function MainMenu({ commands, menus }: Props) {
+	useSyncExternalStore(commands.subscribe, commands.snapshot);
 	const [open, setOpen] = useState("");
 	const bar = useRef<HTMLElement>(null);
 
@@ -52,7 +53,9 @@ export function MainMenu({ menus }: { menus: Record<string, Action[]> }) {
 						onClick={() => setOpen(open === label ? "" : label)}>{label}</button>
 					{open === label && (
 						<div className={styles.menu} role="menu" aria-label={label}>
-							{actions.map((action) => (
+							{actions.map(item => typeof item === "string"
+								? commands.get(item) ?? new Command(item, () => {}, true)
+								: item).map((action) => (
 								<Fragment key={action.label}>
 								{action.heading && <div className={styles.heading}>{action.heading}</div>}
 								<button role="menuitem" disabled={action.disabled}

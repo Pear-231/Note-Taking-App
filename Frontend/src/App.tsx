@@ -1,7 +1,9 @@
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useState } from "react";
 import { FileSystemApi, type FolderState } from "./api/fileSystemApi";
 import { watchFolder, type FileChange } from "./api/folderNotifications";
 import { FilesApi } from "./api/filesApi";
+import { Command } from "./commands/Command";
+import { CommandService } from "./commands/CommandService";
 import { EditorArea } from "./editors/EditorArea";
 import { EditorManager } from "./editors/EditorManager";
 import { ExplorerPanel } from "./ExplorerPanel";
@@ -100,37 +102,36 @@ function App() {
 		setName("");
 	}
 
-	const openFolder = () => changeFolder(() => api.open());
+	const [commands] = useState(() => new CommandService());
 	const disabled = busy || loading;
+	const create = new Command("New Folder", newFolder, disabled);
+	const open = new Command("Open Folder", () => changeFolder(() => api.open()), disabled, "Ctrl+O");
+	const close = new Command("Close Folder", () => changeFolder(() => api.close()), disabled || !folder);
+	const toggle = new Command(visible ? "Hide Explorer" : "Show Explorer", () => setVisible(!visible), false, "Ctrl+B");
+	const copyFolder = new Command("Copy Folder Path", async () => {
+		try {
+			if (folder) await navigator.clipboard.writeText(folder.path);
+		} catch {
+			setError("Could not copy the folder path.");
+		}
+	}, !folder);
+	const openRecent = recent.map((path, index) => new Command(path, () => changeFolder(() => api.openRecent(path)),
+		disabled, undefined, index === 0 ? "Open Recent" : undefined));
+	useLayoutEffect(() => commands.register([open, close, toggle, copyFolder]));
 	const title = folder?.path.split(/[\\/]/).filter(Boolean).pop();
 
 	return (
 		<main className={styles.app}>
 			<header className={styles.bar}>
 				<img src="/notes.svg" width="18" height="18" alt="" />
-				<MainMenu menus={{
-					File: [
-						{ label: "New Folder", disabled, run: newFolder },
-						{ label: "Open Folder", disabled, run: openFolder },
-						{ label: "Close Folder", disabled: disabled || !folder, run: () => changeFolder(() => api.close()) },
-						...recent.map((path, index) => ({ heading: index === 0 ? "Open Recent" : undefined, label: path, disabled, run: () => changeFolder(() => api.openRecent(path)) })),
-					],
-					Edit: [{
-						label: "Copy Folder Path",
-						disabled: !folder,
-						run: async () => {
-							try {
-								if (folder) await navigator.clipboard.writeText(folder.path);
-							} catch {
-								setError("Could not copy the folder path.");
-							}
-						},
-					}],
-					View: [{ label: visible ? "Hide Explorer" : "Show Explorer", run: () => setVisible(!visible) }],
+				<MainMenu commands={commands} menus={{
+					File: [create, open, ...openRecent, close],
+					Edit: [copyFolder],
+					View: [toggle],
 				}} />
 				<span className={styles.title}>{title ? `${title} — Notes` : "Notes"}</span>
 				<button className={styles.toggle} aria-label="Toggle Explorer" title="Toggle Explorer"
-					aria-pressed={visible} onClick={() => setVisible(!visible)}>
+					aria-pressed={visible} onClick={toggle.run}>
 					<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
 						<rect x="1.5" y="2" width="13" height="12" rx="1" />
 						<path d="M6 2v12" />
@@ -143,8 +144,8 @@ function App() {
 					{!folder && !loading && name === null && (
 						<div className={styles.empty}>
 							<p>No folder open</p>
-							<button disabled={disabled} onClick={openFolder}>Open Folder</button>
-							<button disabled={disabled} onClick={newFolder}>New Folder</button>
+							<button disabled={disabled} onClick={open.run}>Open Folder</button>
+							<button disabled={disabled} onClick={create.run}>New Folder</button>
 						</div>
 					)}
 					{name !== null && (
