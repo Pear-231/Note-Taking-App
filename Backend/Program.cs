@@ -1,4 +1,5 @@
 using Backend.Data;
+using Backend.Services;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
 
@@ -15,6 +16,7 @@ builder.Services
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseInMemoryDatabase("NotesDb"));
 
+builder.Services.AddSingleton<IFileDialogService, FileDialogService>();
 builder.Services.AddEndpointsApiExplorer();
 
 // https://localhost:7248/swagger/index.html
