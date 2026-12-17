@@ -9,6 +9,7 @@ namespace Backend.FileSystem
         private readonly Lock _lock = new();
         private readonly Dictionary<Guid, string> _paths = [];
         private readonly Dictionary<string, Guid> _ids = [];
+        internal DocumentLocations Documents { get; private set; } = new();
         private DirectoryInfo? _root;
         private FolderState? _state;
         private FileSystemWatcher? _watcher;
@@ -141,6 +142,7 @@ namespace Backend.FileSystem
                             Watch(_root);
                             _paths.Clear();
                             _ids.Clear();
+                            Documents = new();
                             _state = _state with { Revision = _state.Revision + 1, IsUnavailable = false };
                         }
                         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
@@ -165,6 +167,7 @@ namespace Backend.FileSystem
                 Watch(folder);
                 _paths.Clear();
                 _ids.Clear();
+                Documents = new();
                 _root = new DirectoryInfo(Path.TrimEndingDirectorySeparator(folder.FullName));
                 _state = new FolderState(Guid.NewGuid(), _root.FullName, 0);
                 Remember(_root.FullName);
@@ -208,7 +211,9 @@ namespace Backend.FileSystem
                         Forget(change.FullPath);
                     if (change is RenamedEventArgs moved)
                         Forget(moved.OldFullPath);
-                    NotifyParent(change.FullPath, new FileChange(_state.Id, change.Name!, (change as RenamedEventArgs)?.OldName));
+                    var previous = Documents.Observe(change) ?? (change as RenamedEventArgs)?.OldFullPath;
+                    NotifyParent(change.FullPath, new FileChange(_state.Id, change.Name!,
+                        previous == null ? null : Path.GetRelativePath(_state.Path, previous)));
                     if (change is RenamedEventArgs rename)
                         NotifyParent(rename.OldFullPath);
                 }
@@ -261,6 +266,7 @@ namespace Backend.FileSystem
             {
                 _paths.Clear();
                 _ids.Clear();
+                Documents = new();
                 _watcher?.Dispose();
                 _watcher = null;
                 _root = null;

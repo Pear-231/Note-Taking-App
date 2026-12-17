@@ -21,6 +21,7 @@ namespace Backend.FileSystem
                 if (text.Contains('\0'))
                     throw new IOException("This file contains binary data.");
 
+                folder.Documents.Remember(file, root);
                 return new Document(folder.GetId(file), file.Name, file.FullName,
                     Path.GetRelativePath(root.FullName, file.FullName), text);
             });

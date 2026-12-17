@@ -6,6 +6,35 @@ namespace Backend.Tests
     public class DocumentReaderTests
     {
         [Test]
+        [Platform("Win")]
+        public void TracksDocumentMovesAcrossFolders()
+        {
+            var root = Directory.CreateTempSubdirectory();
+            try
+            {
+                var destination = root.CreateSubdirectory("History");
+                var file = new FileInfo(Path.Combine(root.FullName, "Rome.md"));
+                File.WriteAllText(file.FullName, "Rome");
+                using var folder = new ActiveFolder();
+                folder.Open(root.FullName);
+                new DocumentReader(folder).Read(folder.Current!.Id, null, file.Name);
+                var moved = new TaskCompletionSource<FileChange>();
+                folder.Changed += (_, change) =>
+                {
+                    if (change?.Previous == file.Name)
+                        moved.TrySetResult(change);
+                };
+                File.Move(file.FullName, Path.Combine(destination.FullName, file.Name));
+                Assert.That(moved.Task.Wait(5000), Is.True);
+                Assert.That(moved.Task.Result.Relative, Is.EqualTo(Path.Combine("History", file.Name)));
+            }
+            finally
+            {
+                root.Delete(true);
+            }
+        }
+
+        [Test]
         public void ReadsByIdAndRelativePathWithoutChangingTheSource()
         {
             var root = Directory.CreateTempSubdirectory();
