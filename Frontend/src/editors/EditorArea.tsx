@@ -1,4 +1,5 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ContextMenu } from "../shared/ContextMenu";
 import type { EditorManager } from "./EditorManager";
 import type { TextDocument } from "./TextDocument";
 import styles from "./EditorArea.module.css";
@@ -23,6 +24,19 @@ function TextView({ document }: { document: TextDocument }) {
 export function EditorArea({ manager }: { manager: EditorManager }) {
 	useSyncExternalStore(manager.subscribe, manager.snapshot);
 	const active = manager.active;
+	const [menu, setMenu] = useState<{ tab: TextDocument; x: number; y: number } | null>(null);
+	const [error, setError] = useState("");
+	const target = menu?.tab;
+	const tabs = manager.documents;
+	const right = target ? tabs.slice(tabs.indexOf(target) + 1) : [];
+
+	async function run(action: () => Promise<unknown>) {
+		try {
+			await action();
+		} catch {
+			setError("Could not complete the file action.");
+		}
+	}
 	const strip = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		strip.current?.querySelector("[aria-selected=true]")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
@@ -41,6 +55,11 @@ export function EditorArea({ manager }: { manager: EditorManager }) {
 			<div ref={strip} className={styles.strip} role="tablist" aria-label="Open files">
 				{manager.documents.map(tab => (
 					<div key={tab.id} className={styles.tab} data-active={active === tab}
+						onContextMenu={event => {
+							event.preventDefault();
+							setError("");
+							setMenu({ tab, x: event.clientX, y: event.clientY });
+						}}
 						onMouseDown={event => { if (event.button === 1) event.preventDefault(); }}
 						onAuxClick={event => {
 							if (event.button === 1) manager.close(tab);
@@ -72,6 +91,17 @@ export function EditorArea({ manager }: { manager: EditorManager }) {
 					</div>
 				))}
 			</div>
+			{menu && target && tabs.includes(target) && <ContextMenu label="Tab actions" x={menu.x} y={menu.y}
+				close={() => setMenu(null)} actions={[
+					{ label: "Close", run: () => manager.close(target) },
+					{ label: "Close Others", disabled: tabs.length === 1, run: () => manager.close(...tabs.filter(tab => tab !== target)) },
+					{ label: "Close to the Right", disabled: !right.length, run: () => manager.close(...right) },
+					{ label: "Close All", run: () => manager.close(...tabs) },
+					{ label: "Copy Path", disabled: !target.path, run: () => run(() => navigator.clipboard.writeText(target.path)) },
+					{ label: "Copy Relative Path", disabled: !target.relative, run: () => run(() => navigator.clipboard.writeText(target.relative)) },
+					{ label: "Reveal in File Explorer", disabled: !!target.error, run: () => run(() => manager.reveal(target)) },
+				]} />}
+			{error && <p role="alert">{error} <button onClick={() => setError("")}>Dismiss</button></p>}
 			{active.error && <p role="alert">{active.error} <button onClick={() => manager.reload(active)}>Retry</button></p>}
 			{active.loading && <p role="status">Loading…</p>}
 			<TextView key={active.id} document={active} />

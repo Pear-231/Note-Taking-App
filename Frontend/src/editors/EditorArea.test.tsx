@@ -38,3 +38,12 @@ it("switches by keyboard and returns to the previous tab after a middle click", 
 	expect(screen.getByDisplayValue("Second")).toBeTruthy();
 	expect(screen.getAllByRole("tab")).toHaveLength(1);
 });
+
+it("closes tabs to the right of the clicked tab", async () => {
+	const user = setup();
+	await screen.findByDisplayValue("Second");
+	await user.pointer({ target: screen.getByTitle("Notes/First/Rome.md"), keys: "[MouseRight]" });
+	await user.click(screen.getByRole("menuitem", { name: "Close to the Right" }));
+	expect(screen.getByDisplayValue("First")).toBeTruthy();
+	expect(screen.getAllByRole("tab")).toHaveLength(1);
+});

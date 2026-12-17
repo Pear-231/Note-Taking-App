@@ -4,7 +4,7 @@ import { type Dispatch, Fragment, type SetStateAction, useEffect, useMemo, useRe
 import { FilesApi } from "../../api/filesApi";
 import type { FolderState } from "../../api/fileSystemApi";
 import { ExplorerToolbar } from "./ExplorerToolbar";
-import { ContextMenu, type MenuAction } from "./ContextMenu";
+import { ContextMenu, type MenuAction } from "../../shared/ContextMenu";
 import { FileExplorerTreeNode } from "../models/fileExplorerTreeNode";
 import { FileExplorerTreeBuilder } from "../fileExplorerTreeBuilder";
 import styles from "./FileExplorerTree.module.css";

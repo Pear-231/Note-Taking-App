@@ -4,13 +4,14 @@ import styles from "./ContextMenu.module.css";
 export type MenuAction = { label: string; run: () => void; disabled?: boolean };
 
 type Props = {
+	label?: string;
 	x: number;
 	y: number;
 	close: () => void;
 	actions: MenuAction[];
 };
 
-export function ContextMenu({ x, y, close, actions }: Props) {
+export function ContextMenu({ label = "Explorer actions", x, y, close, actions }: Props) {
 	const menu = useRef<HTMLDivElement>(null);
 	useLayoutEffect(() => {
 		const element = menu.current!;
@@ -20,7 +21,7 @@ export function ContextMenu({ x, y, close, actions }: Props) {
 	}, [x, y]);
 
 	return (
-		<div ref={menu} className={styles.menu} role="menu" aria-label="Explorer actions"
+		<div ref={menu} className={styles.menu} role="menu" aria-label={label}
 			onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) close(); }}
 			onKeyDown={event => {
 				if (event.key === "Escape") close();

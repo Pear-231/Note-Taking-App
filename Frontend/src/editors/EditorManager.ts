@@ -2,7 +2,7 @@ import { FilesApi } from "../api/filesApi";
 import { TextDocument } from "./TextDocument";
 
 export class EditorManager {
-	private readonly tabs: TextDocument[] = [];
+	private tabs: TextDocument[] = [];
 	private history: TextDocument[] = [];
 	private readonly listeners = new Set<() => void>();
 	private version = 0;
@@ -53,11 +53,13 @@ export class EditorManager {
 		this.notify();
 	}
 
-	public close(document: TextDocument) {
-		const index = this.tabs.indexOf(document);
-		if (index < 0) return;
-		this.tabs.splice(index, 1);
-		this.history = this.history.filter(tab => tab !== document);
+	public reveal(document: TextDocument) {
+		return this.files.reveal(document.id);
+	}
+
+	public close(...documents: TextDocument[]) {
+		this.tabs = this.tabs.filter(tab => !documents.includes(tab));
+		this.history = this.history.filter(tab => !documents.includes(tab));
 		this.notify();
 	}
 }
