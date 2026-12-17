@@ -75,3 +75,18 @@ it("requires confirmation before recycling a note", async () => {
 	}
 	expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Rome.md"));
 });
+
+it("scopes shortcuts to the focused row and leaves the inline input alone", async () => {
+	const { user, request, note } = await renderExplorer();
+	await user.click(note);
+	await user.keyboard("{F2}");
+	expect(screen.getByLabelText("Rename")).toBe(document.activeElement);
+	await user.keyboard("{Delete}{Escape}");
+	expect(screen.queryByLabelText("Rename")).toBeNull();
+	await user.click(screen.getByText("Rome.md"));
+	await user.keyboard("{Control>}x{/Control}");
+	await user.click(screen.getByText("Archive"));
+	await user.keyboard("{Control>}v{/Control}");
+	expect(request).toHaveBeenCalledWith("/api/files/rootId/rome/move",
+		expect.objectContaining({ body: JSON.stringify({ parentId: "archive" }) }));
+});

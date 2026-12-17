@@ -48,8 +48,12 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 	const [menu, setMenu] = useState<{ x: number; y: number; id: string | null } | null>(null);
 	const files = useMemo(() => new FilesApi(folder?.id ?? ""), [folder?.id]);
 
+	const [selectedItems, setSelectedItems] = useState<string[]>([]);
 	const tree = useTree<FileExplorerTreeNode>({
-		state: { expandedItems },
+		state: { expandedItems, selectedItems },
+		setSelectedItems: update => setSelectedItems(previous =>
+			(typeof update === "function" ? update(previous) : update).slice(-1)
+		),
 		setExpandedItems,
 		rootItemId: FileExplorerTreeBuilder.rootNodeId,
 		getItemName: (item) => item.getItemData().name,
@@ -127,7 +131,10 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 				onKeyDown={event => {
 					event.stopPropagation();
 					if (saving || event.nativeEvent.isComposing) return;
-					if (event.key === "Escape") setEditing(null);
+					if (event.key === "Escape") {
+						setEditing(null);
+						requestAnimationFrame(() => tree.updateDomFocus());
+					}
 					if (event.key !== "Enter" || !editing.name.trim()) return;
 					setSaving(true);
 					void perform(async () => {
@@ -220,7 +227,19 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 
 	if (!folder) return rows;
 	return (
-		<div className={styles.root} onContextMenu={event => {
+		<div className={styles.root} onKeyDown={event => {
+			if (editing || menu || !(event.target instanceof HTMLElement)) return;
+			const id = event.target.closest<HTMLElement>("[data-id]")?.dataset.id ?? null;
+			const modifier = event.ctrlKey || event.metaKey;
+			if (event.key === "Escape") setCutId(null);
+			else if (id && event.key === "F2") startRename(id);
+			else if (id && event.key === "Delete" && !event.repeat) recycle(id);
+			else if (id && modifier && event.key.toLowerCase() === "x") setCutId(id);
+			else if (modifier && event.key.toLowerCase() === "v" && cutId) paste(destination(id));
+			else return;
+			event.preventDefault();
+		}} onContextMenu={event => {
+			if (event.target instanceof HTMLInputElement) return;
 			event.preventDefault();
 			const id = (event.target as HTMLElement).closest<HTMLElement>("[data-id]")?.dataset.id ?? null;
 			tree.setSelectedItems(id ? [id] : []);
@@ -228,7 +247,7 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 			setMenu({ x: event.clientX, y: event.clientY, id });
 		}}>
 			<ExplorerToolbar
-				create={isFolder => startCreate(destination(tree.getSelectedItems()[0]?.getId() ?? null), isFolder)}
+				create={isFolder => startCreate(destination(tree.getItems().find(item => item.isSelected())?.getId() ?? null), isFolder)}
 				collapse={() => {
 					setExpandedItems([FileExplorerTreeBuilder.rootNodeId]);
 					tree.setSelectedItems([]);
