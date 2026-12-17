@@ -14,6 +14,13 @@ export class TextDocument {
 
 	public constructor(public id: string, public name: string) {}
 
+	public rememberView(view: HTMLTextAreaElement) {
+		this.scrollTop = view.scrollTop;
+		this.scrollLeft = view.scrollLeft;
+		this.selectionStart = view.selectionStart;
+		this.selectionEnd = view.selectionEnd;
+	}
+
 	public async load(files: FilesApi, relative?: string) {
 		const request = ++this.request;
 		this.loading = true;

@@ -47,19 +47,6 @@
 	padding: 4px;
 }
 
-.editor {
-	flex: 1;
-	background: var(--editor);
-	display: grid;
-	place-items: center;
-	min-width: 0;
-}
-
-.editor svg {
-	width: min(24%, 18vh, 140px);
-	color: var(--border);
-}
-
 .empty {
 	display: grid;
 	gap: 6px;

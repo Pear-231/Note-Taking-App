@@ -1,6 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FileSystemApi, type FolderState } from "./api/fileSystemApi";
 import { watchFolder } from "./api/folderNotifications";
+import { FilesApi } from "./api/filesApi";
+import { EditorArea } from "./editors/EditorArea";
+import { EditorManager } from "./editors/EditorManager";
 import { ExplorerPanel } from "./ExplorerPanel";
 import { FileExplorerTree } from "./fileExplorer/components/FileExplorerTree";
 import { MainMenu } from "./MainMenu";
@@ -11,6 +14,7 @@ const api = new FileSystemApi();
 function App() {
 	const [visible, setVisible] = useState(true);
 	const [folder, setFolder] = useState<FolderState | null>(null);
+	const manager = useMemo(() => new EditorManager(new FilesApi(folder?.id ?? "")), [folder?.id]);
 	const [recent, setRecent] = useState<string[]>([]);
 	const [warning, setWarning] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
@@ -154,11 +158,7 @@ function App() {
 						<FileExplorerTree key={folder.id} folder={folder} revision={generation} parents={parents} />
 					)}
 				</ExplorerPanel>
-				<section className={styles.editor} aria-label="Editor">
-					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
-						<path d="M3 2h18v14l-6 6H3z M15 22v-6h6 M7 8h10 M7 13h6" />
-					</svg>
-				</section>
+				<EditorArea manager={manager} />
 			</div>
 		</main>
 	);
