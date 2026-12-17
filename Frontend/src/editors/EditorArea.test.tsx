@@ -27,3 +27,14 @@ it("shows full paths and opens the selected source read-only", async () => {
 	expect(screen.getByDisplayValue("First")).toBeTruthy();
 	expect(screen.getAllByRole("tab")).toHaveLength(2);
 });
+
+it("switches by keyboard and returns to the previous tab after a middle click", async () => {
+	const user = setup();
+	await screen.findByDisplayValue("Second");
+	await user.click(screen.getByTitle("Notes/Second/Rome.md"));
+	await user.keyboard("{ArrowLeft}");
+	expect(screen.getByDisplayValue("First")).toBeTruthy();
+	await user.pointer({ target: screen.getByTitle("Notes/First/Rome.md"), keys: "[MouseMiddle]" });
+	expect(screen.getByDisplayValue("Second")).toBeTruthy();
+	expect(screen.getAllByRole("tab")).toHaveLength(1);
+});

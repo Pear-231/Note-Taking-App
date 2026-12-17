@@ -40,8 +40,30 @@ export function EditorArea({ manager }: { manager: EditorManager }) {
 		<section className={styles.editor} aria-label="Editor">
 			<div ref={strip} className={styles.strip} role="tablist" aria-label="Open files">
 				{manager.documents.map(tab => (
-					<div key={tab.id} className={styles.tab} data-active={active === tab}>
+					<div key={tab.id} className={styles.tab} data-active={active === tab}
+						onMouseDown={event => { if (event.button === 1) event.preventDefault(); }}
+						onAuxClick={event => {
+							if (event.button === 1) manager.close(tab);
+						}}>
 						<button role="tab" aria-selected={active === tab} title={tab.path || tab.name}
+							tabIndex={active === tab ? 0 : -1}
+							onKeyDown={event => {
+								const tabs = manager.documents;
+								const index = tabs.indexOf(tab);
+								let next = index;
+								if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+								if (event.key === "ArrowLeft") next = (index + tabs.length - 1) % tabs.length;
+								if (event.key === "Home") next = 0;
+								if (event.key === "End") next = tabs.length - 1;
+								if (event.key === "Delete") {
+									manager.close(tab);
+									requestAnimationFrame(() => strip.current?.querySelector<HTMLButtonElement>("[aria-selected=true]")?.focus());
+								}
+								if (next === index) return;
+								event.preventDefault();
+								manager.activate(tabs[next]);
+								strip.current?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next].focus();
+							}}
 							onClick={() => manager.activate(tab)}>
 							<span aria-hidden="true">{tab.name.toLowerCase().endsWith(".md") ? "M↓" : "≡"}</span>
 							{tab.name}
