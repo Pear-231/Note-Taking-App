@@ -1,0 +1,29 @@
+import { HttpClient } from "./httpClient";
+
+export class FilesApi {
+	private readonly url: string;
+
+	public constructor(rootId: string, private readonly client = new HttpClient()) {
+		this.url = `/api/files/${rootId}`;
+	}
+
+	public create(parentId: string | null, name: string, isFolder: boolean) {
+		return this.client.postJson<string>(`${this.url}/create`, { parentId, name, isFolder });
+	}
+
+	public rename(id: string, name: string) {
+		return this.client.postJson<string>(`${this.url}/${id}/rename`, name);
+	}
+
+	public move(id: string, parentId: string | null) {
+		return this.client.postJson<string>(`${this.url}/${id}/move`, { parentId });
+	}
+
+	public recycle(id: string) {
+		return this.client.postJson<boolean>(`${this.url}/${id}/recycle`);
+	}
+
+	public getPath(id: string) {
+		return this.client.getJson<{ path: string; relative: string }>(`${this.url}/${id}/path`);
+	}
+}

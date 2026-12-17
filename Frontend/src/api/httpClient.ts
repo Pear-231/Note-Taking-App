@@ -3,7 +3,7 @@ export class HttpClient {
 		return this.readJson(await fetch(url));
 	}
 
-	public async postJson<TResponse>(url: string, value?: string): Promise<TResponse> {
+	public async postJson<TResponse>(url: string, value?: unknown): Promise<TResponse> {
 		const response = await fetch(url, {
 			method: "POST",
 			headers: { "X-Notes-App": "1", "Content-Type": "application/json" },
