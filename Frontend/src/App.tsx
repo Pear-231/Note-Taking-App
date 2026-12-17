@@ -6,18 +6,38 @@ const api = new FileSystemApi();
 
 function App() {
 	const [folder, setFolder] = useState<FolderState | null>(null);
-	const [busy, setBusy] = useState(true);
+	const [busy, setBusy] = useState(false);
+	const [loading, setLoading] = useState(true);
+	const [connectionError, setConnectionError] = useState("");
 	const [error, setError] = useState("");
 	const [name, setName] = useState<string | null>(null);
 
 	useEffect(() => {
+		if (busy) return;
 		let cancelled = false;
-		api.getCurrent()
-			.then(current => { if (!cancelled) setFolder(current); })
-			.catch(error => { if (!cancelled) setError(error.message); })
-			.finally(() => { if (!cancelled) setBusy(false); });
-		return () => { cancelled = true; };
-	}, []);
+		let timer: number;
+		async function refresh() {
+			try {
+				const current = await api.getCurrent();
+				if (cancelled) return;
+				setConnectionError("");
+				setFolder(previous => previous?.id === current?.id && previous?.revision === current?.revision ? previous : current);
+			} catch {
+				if (!cancelled) setConnectionError("Cannot refresh folders. Retrying…");
+			} finally {
+				if (!cancelled) {
+					setLoading(false);
+					timer = window.setTimeout(refresh, 1000);
+				}
+			}
+		}
+
+		void refresh();
+		return () => {
+			cancelled = true;
+			window.clearTimeout(timer);
+		};
+	}, [busy]);
 
 	async function changeFolder(action: () => Promise<FolderState | null>) {
 		setBusy(true);
@@ -35,7 +55,7 @@ function App() {
 
 	return (
 		<main className="p-3">
-			<fieldset disabled={busy} className="d-flex flex-wrap gap-2 mb-3">
+			<fieldset disabled={busy || loading} className="d-flex flex-wrap gap-2 mb-3">
 				<button className="btn btn-sm btn-outline-secondary" onClick={() => setName("")}>New Folder</button>
 				<button className="btn btn-sm btn-primary" onClick={() => changeFolder(() => api.open())}>Open Folder</button>
 				{folder && <button className="btn btn-sm btn-light" onClick={() => changeFolder(() => api.close())}>Close Folder</button>}
@@ -51,9 +71,10 @@ function App() {
 					<button type="button" className="btn btn-sm btn-light" disabled={busy} onClick={() => setName(null)}>Cancel</button>
 				</form>
 			)}
+			{connectionError && <p role="status">{connectionError}</p>}
 			{error && <p role="alert">{error}</p>}
 			{folder && <p className="small text-secondary text-break">{folder.path}</p>}
-			{folder && <FileExplorerTree key={folder.id} />}
+			{folder && <FileExplorerTree key={folder.id} revision={folder.revision} />}
 		</main>
 	);
 }

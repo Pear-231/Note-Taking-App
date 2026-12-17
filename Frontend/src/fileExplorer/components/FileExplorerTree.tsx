@@ -1,33 +1,43 @@
 import { asyncDataLoaderFeature, hotkeysCoreFeature, selectionFeature } from "@headless-tree/core";
 import { useTree } from "@headless-tree/react";
 import cn from "classnames";
-import { useMemo, useState } from "react";
+import { type Dispatch, type SetStateAction, useMemo, useState } from "react";
 import { FileExplorerTreeNode } from "../models/fileExplorerTreeNode";
 import { FileExplorerTreeBuilder } from "../fileExplorerTreeBuilder";
 import styles from "./FileExplorerTree.module.css";
 
-export function FileExplorerTree() {
+export function FileExplorerTree({ revision = 0 }: { revision?: number }) {
+	const [expandedItems, setExpandedItems] = useState([FileExplorerTreeBuilder.rootNodeId]);
+
+	return <Tree key={revision} expandedItems={expandedItems} setExpandedItems={setExpandedItems} />;
+}
+
+type TreeProps = {
+	expandedItems: string[];
+	setExpandedItems: Dispatch<SetStateAction<string[]>>;
+};
+
+function Tree(props: TreeProps) {
 	const [error, setError] = useState("");
 
 	if (error) {
 		return (
 			<div role="alert">
 				<p>{error}</p>
-				<button onClick={() => {
-					setError("");
-				}}>Retry</button>
+				<button onClick={() => setError("")}>Retry</button>
 			</div>
 		);
 	}
 
-	return <Tree onError={setError} />;
+	return <TreeItems {...props} onError={setError} />;
 }
 
-function Tree({ onError }: { onError: (message: string) => void }) {
+function TreeItems({ expandedItems, setExpandedItems, onError }: TreeProps & { onError: (message: string) => void }) {
 	const fileExplorerTreeBuilder = useMemo(() => new FileExplorerTreeBuilder(), []);
 
 	const tree = useTree<FileExplorerTreeNode>({
-		initialState: { expandedItems: [FileExplorerTreeBuilder.rootNodeId] },
+		state: { expandedItems },
+		setExpandedItems,
 		rootItemId: FileExplorerTreeBuilder.rootNodeId,
 		getItemName: (item) => item.getItemData().name,
 		isItemFolder: (item) => item.getId() === FileExplorerTreeBuilder.rootNodeId || item.getItemData().isFolder(),
