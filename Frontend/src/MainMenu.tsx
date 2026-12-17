@@ -1,0 +1,67 @@
+import { useEffect, useRef, useState } from "react";
+import styles from "./MainMenu.module.css";
+
+type Action = {
+	label: string;
+	run: () => void;
+	disabled?: boolean;
+};
+
+export function MainMenu({ menus }: { menus: Record<string, Action[]> }) {
+	const [open, setOpen] = useState("");
+	const bar = useRef<HTMLElement>(null);
+
+	useEffect(() => {
+		if (!open) return;
+		function dismiss(event: PointerEvent) {
+			if (!bar.current?.contains(event.target as Node)) setOpen("");
+		}
+		document.addEventListener("pointerdown", dismiss);
+		return () => document.removeEventListener("pointerdown", dismiss);
+	}, [open]);
+
+	return (
+		<nav ref={bar} aria-label="Main menu" className={styles.bar}
+			onBlur={(event) => {
+				if (!event.currentTarget.contains(event.relatedTarget)) setOpen("");
+			}}
+			onKeyDown={(event) => {
+				const active = document.activeElement;
+				const trigger = bar.current?.querySelector<HTMLButtonElement>("[aria-expanded=true]");
+				if (event.key === "Escape") {
+					trigger?.focus();
+					setOpen("");
+				}
+				if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+				event.preventDefault();
+				const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
+				const targets = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(
+					horizontal ? "[aria-expanded]" : "[role=menuitem]:enabled"
+				));
+				const index = targets.indexOf((horizontal && trigger ? trigger : active) as HTMLButtonElement);
+				const step = event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1;
+				const next = targets[(index + step + targets.length) % targets.length];
+				next?.focus();
+				if (horizontal && open && next) setOpen(next.textContent ?? "");
+				if (!horizontal && !open && active instanceof HTMLButtonElement) active.click();
+			}}>
+			{Object.entries(menus).map(([label, actions]) => (
+				<div key={label} className={styles.group}>
+					<button aria-haspopup="menu" aria-expanded={open === label}
+						onClick={() => setOpen(open === label ? "" : label)}>{label}</button>
+					{open === label && (
+						<div className={styles.menu} role="menu" aria-label={label}>
+							{actions.map((action) => (
+								<button key={action.label} role="menuitem" disabled={action.disabled}
+									title={action.label} onClick={() => {
+										setOpen("");
+										action.run();
+									}}>{action.label}</button>
+							))}
+						</div>
+					)}
+				</div>
+			))}
+		</nav>
+	);
+}

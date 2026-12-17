@@ -15,10 +15,17 @@
 	user-select: none;
 }
 
-.bar fieldset {
-	display: flex;
-	border: none;
-	padding: 0;
+.bar {
+	position: relative;
+}
+
+@media (min-width: 600px) {
+	.bar .title {
+		position: absolute;
+		left: 50%;
+		transform: translateX(-50%);
+		max-width: 40%;
+	}
 }
 
 .title {

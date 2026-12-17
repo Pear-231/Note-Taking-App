@@ -1,0 +1,48 @@
+.bar {
+	display: flex;
+}
+
+.group {
+	position: relative;
+}
+
+.bar button {
+	background: transparent;
+	border: 0;
+	padding: 4px 8px;
+}
+
+.bar button:hover:enabled, .bar button[aria-expanded=true] {
+	background: var(--selected);
+}
+
+.menu {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	z-index: 4;
+	min-width: 182px;
+	max-width: min(440px, 70vw);
+	max-height: 75vh;
+	overflow: auto;
+	padding: 4px;
+	border: 1px solid #454545;
+	border-radius: 5px;
+	background: var(--menu);
+	box-shadow: 0 4px 12px #0007;
+}
+
+.menu button {
+	display: block;
+	width: 100%;
+	text-align: left;
+	padding: 4px 16px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.menu button:hover:enabled, .menu button:focus-visible {
+	background: var(--accent);
+	color: white;
+}

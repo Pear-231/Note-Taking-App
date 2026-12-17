@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { FileSystemApi, type FolderState } from "./api/fileSystemApi";
 import { FileExplorerTree } from "./fileExplorer/components/FileExplorerTree";
+import { MainMenu } from "./MainMenu";
 import styles from "./App.module.css";
 
 const api = new FileSystemApi();
 
 function App() {
+	const [visible, setVisible] = useState(true);
 	const [folder, setFolder] = useState<FolderState | null>(null);
 	const [recent, setRecent] = useState<string[]>([]);
 	const [warning, setWarning] = useState<string | null>(null);
@@ -58,6 +60,7 @@ function App() {
 	}, [folder?.id]);
 
 	async function changeFolder(action: () => Promise<FolderState | null>) {
+		setVisible(true);
 		setBusy(true);
 		setError("");
 		try {
@@ -71,31 +74,37 @@ function App() {
 		}
 	}
 
+	const disabled = busy || loading;
 	const title = folder?.path.split(/[\\/]/).filter(Boolean).pop();
 
 	return (
 		<main className={styles.app}>
 			<header className={styles.bar}>
 				<img src="/notes.svg" width="18" height="18" alt="" />
-			<fieldset disabled={busy || loading}>
-				<button onClick={() => setName("")}>New Folder</button>
-				<button onClick={() => changeFolder(() => api.open())}>Open Folder</button>
-				{recent.length > 0 && (
-					<select aria-label="Open Recent" value=""
-						onChange={(event) => {
-							const path = event.target.value;
-							void changeFolder(() => api.openRecent(path));
-						}}>
-						<option value="" disabled>Open Recent</option>
-						{recent.map((path) => <option key={path} value={path}>{path}</option>)}
-					</select>
-				)}
-				{folder && <button onClick={() => changeFolder(() => api.close())}>Close Folder</button>}
-			</fieldset>
+				<MainMenu menus={{
+					File: [
+						{ label: "New Folder", disabled, run: () => { setVisible(true); setName(""); } },
+						{ label: "Open Folder", disabled, run: () => changeFolder(() => api.open()) },
+						{ label: "Close Folder", disabled: disabled || !folder, run: () => changeFolder(() => api.close()) },
+						...recent.map((path) => ({ label: path, disabled, run: () => changeFolder(() => api.openRecent(path)) })),
+					],
+					Edit: [{
+						label: "Copy Folder Path",
+						disabled: !folder,
+						run: async () => {
+							try {
+								if (folder) await navigator.clipboard.writeText(folder.path);
+							} catch {
+								setError("Could not copy the folder path.");
+							}
+						},
+					}],
+					View: [{ label: visible ? "Hide Explorer" : "Show Explorer", run: () => setVisible(!visible) }],
+				}} />
 				<span className={styles.title}>{title ? `${title} — Notes` : "Notes"}</span>
 			</header>
 			<div className={styles.workspace}>
-					<aside className={styles.explorer} aria-label="File Explorer">
+				<aside hidden={!visible} className={styles.explorer} aria-label="File Explorer">
 					<h2>Explorer</h2>
 					{name !== null && (
 						<form onSubmit={(event) => {

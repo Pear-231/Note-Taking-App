@@ -23,13 +23,15 @@ it("opens and closes the selected folder", async () => {
 	});
 
 	render(<App />);
-	const open = screen.getByRole("button", { name: "Open Folder" });
+	await user.click(screen.getByText("File"));
+	const open = screen.getByRole("menuitem", { name: "Open Folder" });
 	await waitFor(() => expect(open.matches(":disabled")).toBe(false));
 	expect(screen.queryByRole("tree")).toBeNull();
 	await user.click(open);
 	expect(await screen.findByRole("treeitem", { name: "Example.md" })).toBeTruthy();
 	expect(await screen.findByText(folder.path)).toBeTruthy();
-	await user.click(screen.getByRole("button", { name: "Close Folder" }));
+	await user.click(screen.getByText("File"));
+	await user.click(screen.getByRole("menuitem", { name: "Close Folder" }));
 	await waitFor(() => expect(screen.queryByText(folder.path)).toBeNull());
 	expect(screen.queryByRole("tree")).toBeNull();
 });
@@ -63,8 +65,9 @@ it("opens a recently used folder without another dialog", async () => {
 	});
 
 	render(<App />);
-	await user.selectOptions(await screen.findByRole("combobox", { name: "Open Recent" }), folder.path);
-	expect(await screen.findByRole("button", { name: "Close Folder" })).toBeTruthy();
+	await user.click(screen.getByText("File"));
+	await user.click(await screen.findByRole("menuitem", { name: folder.path }));
+	expect(await screen.findByRole("tree")).toBeTruthy();
 });
 
 it("reports a missing root instead of showing an empty tree", async () => {
