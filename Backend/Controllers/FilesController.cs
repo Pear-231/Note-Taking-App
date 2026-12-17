@@ -29,7 +29,7 @@ namespace Backend.Controllers
                 return result;
             });
 
-        public record SaveAsRequest(string Name, DocumentContent Content, string[] OpenPaths);
+        public record SaveAsRequest(string Name, DocumentContent Content, string[] OpenPaths, Guid? SourceId = null);
 
         [HttpPost("save-as")]
         public async Task<IActionResult> SaveAs(Guid rootId, SaveAsRequest request,
@@ -50,8 +50,8 @@ namespace Backend.Controllers
             {
                 HttpContext.RequestAborted.ThrowIfCancellationRequested();
                 ActiveFolder.ValidateDestination(file);
-                if (DocumentWriter.Write(file, request.Content, revision).Conflict)
-                    throw new IOException("The destination changed. Choose Save As again.");
+                var source = request.SourceId is Guid sourceId ? folder.RequireDocument(sourceId) : null;
+                AttachmentLinks.SaveCopy(source, file, request.Content, revision);
                 var id = folder.RegisterCopy(file, root);
                 return Ok(reader.Read(rootId, id, null));
             });

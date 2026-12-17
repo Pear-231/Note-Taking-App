@@ -99,7 +99,7 @@ namespace Backend.FileSystem
             }
         }
 
-        private static string? Assets(FileSystemInfo item)
+        internal static string? Assets(FileSystemInfo item)
         {
             if (item is not FileInfo || !IsMarkdown(item.Name))
                 return null;

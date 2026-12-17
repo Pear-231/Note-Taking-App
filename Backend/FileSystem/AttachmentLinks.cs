@@ -8,7 +8,6 @@ namespace Backend.FileSystem
     internal static class AttachmentLinks
     {
         private static readonly MarkdownPipeline _pipeline = new MarkdownPipelineBuilder().UsePreciseSourceLocation().Build();
-        private static readonly UTF8Encoding _encoding = new(false, true);
 
         public static IEnumerable<string> Missing(DirectoryInfo root, FileInfo note)
         {
@@ -39,10 +38,56 @@ namespace Backend.FileSystem
             }
         }
 
+        internal static void SaveCopy(FileInfo? source, FileInfo destination, DocumentContent content, string? revision)
+        {
+            string? staged = null;
+            try
+            {
+                if (source != null && FileOperations.Assets(source) is string assets &&
+                    destination.Extension.Equals(".md", StringComparison.OrdinalIgnoreCase))
+                {
+                    var target = Path.ChangeExtension(destination.FullName, ".assets");
+                    if (Path.Exists(target))
+                        throw new IOException("An attachment folder already exists. Choose another name.");
+
+                    staged = Path.Combine(destination.DirectoryName!, Path.GetRandomFileName());
+                    CopyDirectory(new DirectoryInfo(assets), staged);
+                    Directory.Move(staged, target);
+                    staged = target;
+                    content = content with { Text = Update(content.Text, Path.GetFileName(assets), Path.GetFileName(target)) };
+                }
+
+                if (DocumentWriter.Write(destination, content, revision).Conflict)
+                    throw new IOException("The destination changed. Choose Save As again.");
+                staged = null;
+            }
+            finally
+            {
+                if (staged != null && Directory.Exists(staged))
+                    Directory.Delete(staged, true);
+            }
+        }
+
+        private static void CopyDirectory(DirectoryInfo directory, string target)
+        {
+            Directory.CreateDirectory(target);
+            foreach (var item in directory.EnumerateFileSystemInfos())
+            {
+                if (item.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                    throw new IOException("Cannot copy linked attachments.");
+                var path = Path.Combine(target, item.Name);
+                if (item is DirectoryInfo child)
+                    CopyDirectory(child, path);
+                else
+                    File.Copy(item.FullName, path);
+            }
+        }
+
         public static void Rename(string source, string destination, string assets, string target)
         {
-            // Decode bytes directly to preserve the original BOM and line endings.
-            var original = _encoding.GetString(File.ReadAllBytes(source));
+            var bytes = File.ReadAllBytes(source);
+            var content = DocumentContent.Decode(bytes);
+            var original = content.Text;
             var updated = Update(original, Path.GetFileName(assets), Path.GetFileName(target));
             var temporary = Path.Combine(Path.GetDirectoryName(source)!, Path.GetRandomFileName());
             var staged = false;
@@ -52,7 +97,7 @@ namespace Backend.FileSystem
                 {
                     using var output = File.Open(temporary, FileMode.CreateNew, FileAccess.Write);
                     staged = true;
-                    output.Write(_encoding.GetBytes(updated));
+                    output.Write((content with { Text = updated }).Encode());
                 }
 
                 Directory.Move(assets, target);
@@ -63,7 +108,7 @@ namespace Backend.FileSystem
                     {
                         try
                         {
-                            if (!_encoding.GetString(File.ReadAllBytes(destination)).Equals(original))
+                            if (!File.ReadAllBytes(destination).SequenceEqual(bytes))
                                 throw new IOException("The note changed during rename.");
                             File.Replace(temporary, destination, null);
                             staged = false;

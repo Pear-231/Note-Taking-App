@@ -161,6 +161,21 @@ namespace Backend.Tests
             using var edited = await client.PostAsJsonAsync($"{url}/{copy.Id}/save", update);
             edited.EnsureSuccessStatusCode();
             Assert.That(File.ReadAllText(dialogs.Selection), Is.EqualTo("Two"));
+            var assets = Directory.CreateDirectory(Path.Combine(outside.Path, "Copy.assets"));
+            File.WriteAllText(Path.Combine(assets.FullName, "unused.txt"), "Keep");
+            dialogs.Selection = Path.Combine(root.Path, "New Copy.md");
+            var draft = request with
+            {
+                SourceId = copy.Id,
+                Content = new DocumentContent("![Picture](Copy.assets/image.jpg)", "utf-16", true)
+            };
+            using var duplicate = await client.PostAsJsonAsync($"{url}/save-as", draft);
+            duplicate.EnsureSuccessStatusCode();
+            Assert.That(File.ReadAllText(dialogs.Selection), Is.EqualTo("![Picture](New%20Copy.assets/image.jpg)"));
+            Assert.That(File.ReadAllText(Path.Combine(root.Path, "New Copy.assets", "unused.txt")), Is.EqualTo("Keep"));
+            using var collision = await client.PostAsJsonAsync($"{url}/save-as", draft);
+            Assert.That(collision.IsSuccessStatusCode, Is.False);
+            Assert.That(File.ReadAllText(Path.Combine(assets.FullName, "unused.txt")), Is.EqualTo("Keep"));
             folder.Open(root.Path);
             using var stale = await client.PostAsJsonAsync($"/api/files/{folder.Current!.Id}/{copy.Id}/save", update);
             Assert.That(stale.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
