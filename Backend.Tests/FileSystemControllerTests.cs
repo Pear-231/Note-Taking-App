@@ -24,7 +24,7 @@ namespace Backend.Tests
             File.WriteAllText(Path.Combine(assets.FullName, "Secret.txt"), "Forum");
             using var folder = new ActiveFolder();
             folder.Open(root.Path);
-            var search = new SearchController(folder, new FileSystemService());
+            var search = new SearchController(new FolderSearch(folder, new FileSystemService()));
             var id = folder.Current!.Id;
             var names = search.Search(id, null, default).Entries;
             Assert.That(names.Select(entry => entry.Name), Is.EquivalentTo(new[] { "History", "Rome.md", "Other.txt", "Map.pdf" }));

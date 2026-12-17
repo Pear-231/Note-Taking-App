@@ -21,6 +21,7 @@ builder.Services.AddSingleton<FileSystemService>();
 builder.Services.AddSingleton<IRecycleBin, RecycleBin>();
 builder.Services.AddSingleton<FileOperations>();
 builder.Services.AddSingleton<DocumentReader>();
+builder.Services.AddSingleton<FolderSearch>();
 builder.Services.AddSignalR();
 builder.Services.AddHostedService<FolderNotifications>();
 builder.Services.AddSingleton<IFileDialogService, FileDialogService>();
