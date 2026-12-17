@@ -8,6 +8,7 @@ namespace Backend.Services
     {
         Task<string?> SelectFolder(string description);
         Task<string[]> SelectFiles();
+        Task<string?> SelectImage();
         Task<string?> SaveFile(string name);
     }
 
@@ -31,6 +32,17 @@ namespace Backend.Services
                 RestoreDirectory = true
             };
             return dialog.ShowDialog() == DialogResult.OK ? dialog.FileNames : [];
+        });
+
+        public Task<string?> SelectImage() => Show(() =>
+        {
+            using var dialog = new OpenFileDialog
+            {
+                Title = "Insert image",
+                Filter = "Images (*.png, *.jpg, *.jpeg, *.gif)|*.png;*.jpg;*.jpeg;*.gif",
+                RestoreDirectory = true
+            };
+            return dialog.ShowDialog() == DialogResult.OK ? dialog.FileName : null;
         });
 
         public Task<string?> SaveFile(string name) => Show(() =>
@@ -65,6 +77,7 @@ namespace Backend.Services
             return result.Task;
         }
 #else
+        public Task<string?> SelectImage() => throw new PlatformNotSupportedException();
         public Task<string?> SaveFile(string name) => throw new PlatformNotSupportedException();
         public Task<string?> SelectFolder(string description) => throw new PlatformNotSupportedException();
         public Task<string[]> SelectFiles() => throw new PlatformNotSupportedException();

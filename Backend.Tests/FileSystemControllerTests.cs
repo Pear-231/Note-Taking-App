@@ -16,6 +16,7 @@ namespace Backend.Tests
         {
             public string? Selection { get; set; }
             public Task<string?> SelectFolder(string description) => Task.FromResult(Selection);
+            public Task<string?> SelectImage() => Task.FromResult(Selection);
             public Task<string?> SaveFile(string name) => Task.FromResult(Selection);
             public string[] Files { get; set; } = [];
             public Action? OnSelectFiles { get; set; }
@@ -31,6 +32,36 @@ namespace Backend.Tests
             private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory();
             public string Path => _folder.FullName;
             public void Dispose() => _folder.Delete(true);
+        }
+
+        [Test]
+        public async Task PickerAndUploadSharePortableImageStorage()
+        {
+            using var root = new TemporaryFolder();
+            using var source = new TemporaryFolder();
+            using var folder = new ActiveFolder();
+            var note = new FileInfo(Path.Combine(root.Path, "Day one.md"));
+            File.WriteAllText(note.FullName, "Initial");
+            folder.Open(root.Path);
+            var dialogs = new Dialogs();
+            using var host = new WebApplicationFactory<TreeController>();
+            using var factory = host.WithWebHostBuilder(builder =>
+                builder.ConfigureServices(services => services.AddSingleton(folder).AddSingleton<IFileDialogService>(dialogs)));
+            using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+            client.DefaultRequestHeaders.Add("X-Notes-App", "1");
+            var url = $"/api/files/{folder.Current!.Id}/{folder.GetId(note)}/images";
+            using var cancelled = await client.PostAsync(url + "/pick", null);
+            Assert.That(await cancelled.Content.ReadAsStringAsync(), Is.EqualTo("null"));
+            dialogs.Selection = Path.Combine(source.Path, "Map.gif");
+            var bytes = Convert.FromBase64String("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==");
+            File.WriteAllBytes(dialogs.Selection, bytes);
+            using var picked = await client.PostAsync(url + "/pick", null);
+            Assert.That(await picked.Content.ReadAsStringAsync(), Does.Contain("Day%20one.assets/Map.gif"));
+            using var form = new MultipartFormDataContent { { new ByteArrayContent(bytes), "image", "Map.gif" } };
+            using var uploaded = await client.PostAsync(url, form);
+            Assert.That(await uploaded.Content.ReadAsStringAsync(), Does.Contain("Map%20%281%29.gif"));
+            Assert.That(await client.GetByteArrayAsync(url + "?relative=Day%20one.assets/Map.gif"), Is.EqualTo(bytes));
+            Assert.That(File.ReadAllText(note.FullName), Is.EqualTo("Initial"));
         }
 
         [Test]
