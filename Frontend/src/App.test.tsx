@@ -290,3 +290,40 @@ it("saves a copy with Ctrl+Shift+S and directs the next Ctrl+S to that copy", as
 	expect(screen.getByDisplayValue("Source draft")).toBeTruthy();
 	expect(screen.getByLabelText("Unsaved changes")).toBeTruthy();
 });
+
+it("adds a mixed selection from File and opens only supported copies", async () => {
+	const user = userEvent.setup();
+	const files = [
+		{ id: "a", name: "Export (1).md" },
+		{ id: "b", name: "Book.pdf" },
+		{ id: "c", name: "Notes.TXT" },
+		{ id: "d", name: "Map.png" },
+	];
+	let added = false;
+	const request = vi.fn(async (url: string, options?: RequestInit) => {
+		if (url.endsWith("/recent")) return Response.json({ paths: [] });
+		if (url === "/api/filesystem") return Response.json({ id: "active", path: "Notes" });
+		if (url.endsWith("/add") && options?.method === "POST") {
+			added = true;
+			return Response.json({ added: files, warnings: [], errors: [] });
+		}
+		if (url.includes("/document?")) {
+			const file = files.find(item => url.endsWith("id=" + item.id))!;
+			return Response.json({ ...file, text: file.id, path: "Notes/" + file.name, relative: file.name });
+		}
+		return Response.json(added ? files.map(file => ({ ...file, treeNodeType: "Note", hasChildren: false })) : []);
+	});
+	vi.stubGlobal("fetch", request);
+	render(<App />);
+	await screen.findByRole("tree");
+	await user.click(screen.getByText("File"));
+	await user.click(screen.getByRole("menuitem", { name: "Add" }));
+	expect(request).toHaveBeenCalledWith("/api/files/active/add",
+		expect.objectContaining({ body: JSON.stringify({ parentId: null }) }));
+	await screen.findByDisplayValue("c");
+	await user.click(await screen.findByRole("treeitem", { name: "Book.pdf" }));
+	expect(screen.getByRole("treeitem", { name: "Map.png" })).toBeTruthy();
+	expect(screen.getAllByRole("tab")).toHaveLength(2);
+	expect(screen.getByTitle("Notes/Export (1).md")).toBeTruthy();
+	expect(request.mock.calls.filter(([url]) => url.includes("/document?"))).toHaveLength(2);
+});

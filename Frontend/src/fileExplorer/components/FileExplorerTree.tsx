@@ -135,6 +135,7 @@ function TreeItems({ commands, show, folder, onOpen, parents, expandedItems, set
 			if (!result.added.length) return;
 			details.current.open = true;
 			if (parent) tree.getItemInstance(parent).expand();
+			for (const file of result.added) onOpen?.(file.id, file.name);
 			await refresh(parent ?? FileExplorerTreeBuilder.rootNodeId);
 			tree.setSelectedItems([result.added.at(-1)!.id]);
 		}).finally(() => setAdding(false));
@@ -181,7 +182,7 @@ function TreeItems({ commands, show, folder, onOpen, parents, expandedItems, set
 						const id = editing.renameId
 							? await files.rename(editing.renameId, editing.name)
 							: await files.create(parent, editing.name, editing.isFolder);
-						if (!editing.isFolder && !editing.renameId) onOpen?.(id, editing.name);
+						if (!editing.isFolder && !editing.renameId) onOpen?.(id, editing.name.includes(".") ? editing.name : editing.name + ".md");
 						tree.setSelectedItems([id]);
 						setEditing(null);
 					}).finally(() => setSaving(false));
@@ -237,7 +238,7 @@ function TreeItems({ commands, show, folder, onOpen, parents, expandedItems, set
 	function contextActions(id: string | null) {
 		const item = actions(id, true);
 		return [
-			...(item.create ? [item.file, item.folder] : []),
+			...(item.create ? [item.file, item.folder, item.add] : []),
 			...(id ? [item.cut] : []),
 			...(item.create ? [item.paste] : []),
 			...(id ? [item.rename, item.remove, item.reveal] : []),

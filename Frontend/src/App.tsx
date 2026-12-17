@@ -6,6 +6,7 @@ import { Command } from "./commands/Command";
 import { CommandService } from "./commands/CommandService";
 import { EditorArea } from "./editors/EditorArea";
 import { EditorManager } from "./editors/EditorManager";
+import { TextDocument } from "./editors/TextDocument";
 import { ExplorerPanel } from "./ExplorerPanel";
 import { FileExplorerTree } from "./fileExplorer/components/FileExplorerTree";
 import { MainMenu } from "./MainMenu";
@@ -151,7 +152,7 @@ function App() {
 			<header className={styles.bar}>
 				<img src="/notes.svg" width="18" height="18" alt="" />
 				<MainMenu commands={commands} menus={{
-					File: ["New File", folder ? "New Folder" : create, open, ...openRecent, "Save", "Save As", "Save All", "Close Tab", "Close All", close],
+					File: ["New File", folder ? "New Folder" : create, "Add", open, ...openRecent, "Save", "Save As", "Save All", "Close Tab", "Close All", close],
 					Edit: ["Undo", "Redo", "Cut", "Copy", "Paste", "Select All", "Rename", "Delete", copyFolder],
 					View: [toggle, "Collapse All"],
 				}} />
@@ -191,7 +192,9 @@ function App() {
 					{folder?.isUnavailable && <p role="alert">Folder unavailable. Waiting for it to return…</p>}
 					{folder && !folder.isUnavailable && (
 						<FileExplorerTree commands={commands} show={() => setVisible(true)} key={folder.id} folder={folder} revision={generation} parents={parents}
-							onOpen={(id, name) => manager.open(id, name)} />
+							onOpen={(id, name) => {
+								if (TextDocument.supports(name)) manager.open(id, name);
+							}} />
 					)}
 				</ExplorerPanel>
 				<EditorArea commands={commands} manager={manager} />

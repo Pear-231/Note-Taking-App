@@ -40,6 +40,10 @@ export class TextDocument {
 
 	public constructor(public id: string, public name: string) {}
 
+	public static supports(name: string) {
+		return /\.(md|txt)$/i.test(name);
+	}
+
 	public get text() {
 		return this.source.compose(this.title, this.body);
 	}
