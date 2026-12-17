@@ -56,6 +56,25 @@ namespace Backend.FileSystem
                 _watcher?.Dispose();
         }
 
+        public T WithRoot<T>(Guid rootId, Func<DirectoryInfo, T> operation)
+        {
+            lock (_lock)
+            {
+                if (_state?.Id != rootId || Find(null) is not DirectoryInfo root)
+                    throw new IOException("The active folder has changed.");
+                return operation(root);
+            }
+        }
+
+        public FileSystemInfo Require(Guid id)
+        {
+            var item = Find(id) ?? throw new IOException("This item is no longer available.");
+            if (item is DirectoryInfo && item.Name.EndsWith(".assets", StringComparison.OrdinalIgnoreCase)
+                && File.Exists(Path.ChangeExtension(item.FullName, ".md")))
+                throw new IOException("Manage attachments through their note.");
+            return item;
+        }
+
         public Guid GetId(FileSystemInfo item)
         {
             lock (_lock)

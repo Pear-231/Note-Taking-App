@@ -16,6 +16,8 @@ builder.Services.AddSingleton(new RecentFolders(Path.Combine(
     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Note-Taking-App", "folders.json")));
 builder.Services.AddSingleton<ActiveFolder>();
 builder.Services.AddSingleton<FileSystemService>();
+builder.Services.AddSingleton<IRecycleBin, RecycleBin>();
+builder.Services.AddSingleton<FileOperations>();
 builder.Services.AddSignalR();
 builder.Services.AddHostedService<FolderNotifications>();
 builder.Services.AddSingleton<IFileDialogService, FileDialogService>();
@@ -43,7 +45,7 @@ app.Use(async (context, next) =>
         await next();
     }
     catch (Exception error) when (!context.Response.HasStarted &&
-        error is IOException or UnauthorizedAccessException or ArgumentException or PlatformNotSupportedException)
+        error is IOException or UnauthorizedAccessException or ArgumentException or PlatformNotSupportedException or System.Runtime.InteropServices.COMException)
     {
         context.Response.StatusCode = StatusCodes.Status400BadRequest;
         await context.Response.WriteAsJsonAsync(new { message = error.Message });
@@ -55,7 +57,6 @@ app.MapStaticAssets();
 
 if (app.Environment.IsDevelopment())
 {
-    app.UseDeveloperExceptionPage();
     app.UseSwagger();
     app.UseSwaggerUI();
 }

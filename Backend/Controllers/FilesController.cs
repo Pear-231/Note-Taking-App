@@ -1,0 +1,53 @@
+using Backend.FileSystem;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Backend.Controllers
+{
+    [ApiController]
+    [Route("api/files/{rootId:guid}")]
+    public class FilesController(ActiveFolder folder, FileOperations files) : ControllerBase
+    {
+        public record CreateRequest(Guid? ParentId, string Name, bool IsFolder);
+        public record MoveRequest(Guid? ParentId);
+
+        [HttpPost("create")]
+        public Guid Create(Guid rootId, CreateRequest request) =>
+            folder.WithRoot(rootId, root => folder.GetId(files.Create(Parent(root, request.ParentId), request.Name, request.IsFolder)));
+
+        [HttpPost("{id:guid}/rename")]
+        public Guid Rename(Guid rootId, Guid id, [FromBody] string name) =>
+            folder.WithRoot(rootId, root =>
+            {
+                var item = folder.Require(id);
+                var parent = Directory.GetParent(item.FullName) ?? throw new IOException("Missing parent folder.");
+                return folder.GetId(files.Move(item, parent, name));
+            });
+
+        [HttpPost("{id:guid}/move")]
+        public Guid Move(Guid rootId, Guid id, MoveRequest request) =>
+            folder.WithRoot(rootId, root =>
+            {
+                var item = folder.Require(id);
+                return folder.GetId(files.Move(item, Parent(root, request.ParentId), item.Name));
+            });
+
+        [HttpPost("{id:guid}/recycle")]
+        public bool Recycle(Guid rootId, Guid id) =>
+            folder.WithRoot(rootId, root =>
+            {
+                files.Recycle(folder.Require(id));
+                return true;
+            });
+
+        [HttpGet("{id:guid}/path")]
+        public object GetPath(Guid rootId, Guid id) =>
+            folder.WithRoot(rootId, root =>
+            {
+                var path = folder.Require(id).FullName;
+                return new { path, relative = Path.GetRelativePath(root.FullName, path) };
+            });
+
+        private DirectoryInfo Parent(DirectoryInfo root, Guid? id) =>
+            id == null ? root : folder.Require(id.Value) as DirectoryInfo ?? throw new IOException("Select a folder.");
+    }
+}

@@ -42,10 +42,20 @@ namespace Backend.Tests
             using var opened = await client.PostAsync(url, null);
             var state = await opened.Content.ReadFromJsonAsync<FolderState>();
             Assert.That(state?.Path, Is.EqualTo(Path.TrimEndingDirectorySeparator(new DirectoryInfo(dialogs.Selection).FullName)));
+            var files = $"/api/files/{state!.Id}";
+            using var created = await client.PostAsJsonAsync($"{files}/create", new { name = "Draft", isFolder = false });
+            var id = await created.Content.ReadFromJsonAsync<Guid>();
+            using var renamed = await client.PostAsJsonAsync($"{files}/{id}/rename", "Next.md");
+            Assert.That(renamed.IsSuccessStatusCode, Is.True);
+            Assert.That(File.Exists(Path.Combine(temporary.Path, "Next.md")), Is.True);
+            using var invalid = await client.PostAsJsonAsync($"{files}/create", new { name = "../Outside" });
+            Assert.That(invalid.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             dialogs.Selection = null;
             using var cancelled = await client.PostAsync(url, null);
-            Assert.That(await cancelled.Content.ReadFromJsonAsync<FolderState>(), Is.EqualTo(state));
+            Assert.That((await cancelled.Content.ReadFromJsonAsync<FolderState>())?.Id, Is.EqualTo(state.Id));
             using var closed = await client.PostAsync("/api/filesystem/close", null);
+            using var stale = await client.PostAsJsonAsync($"{files}/create", new { name = "Stale" });
+            Assert.That(stale.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             Assert.That(await closed.Content.ReadAsStringAsync(), Is.EqualTo("null"));
         }
     }
