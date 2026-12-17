@@ -1,0 +1,110 @@
+using Backend.Services;
+
+namespace Backend.FileSystem
+{
+    public class FileOperations(IRecycleBin recycleBin)
+    {
+        public FileSystemInfo Create(DirectoryInfo parent, string name, bool isFolder)
+        {
+            if (!isFolder && !Path.HasExtension(name))
+            {
+                ValidateName(name);
+                name += ".md";
+            }
+
+            var path = Destination(parent, name);
+            if (isFolder)
+                return Directory.CreateDirectory(path);
+
+            using var stream = File.Open(path, FileMode.CreateNew, FileAccess.Write);
+            return new FileInfo(path);
+        }
+
+        public FileSystemInfo Move(FileSystemInfo item, DirectoryInfo parent, string name)
+        {
+            var destination = Destination(parent, name);
+            if (item is DirectoryInfo)
+            {
+                if (destination.StartsWith(item.FullName + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("A folder cannot be moved into itself.");
+
+                Directory.Move(item.FullName, destination);
+                return new DirectoryInfo(destination);
+            }
+
+            var assets = Assets(item);
+            var target = Path.ChangeExtension(destination, ".assets");
+            if (assets != null)
+            {
+                if (item.Name != name)
+                    throw new IOException("Renaming a note with attachments requires updating its links. Its name has been preserved.");
+                Directory.Move(assets, target);
+            }
+
+            try
+            {
+                File.Move(item.FullName, destination);
+            }
+            catch
+            {
+                if (assets != null)
+                    Directory.Move(target, assets);
+                throw;
+            }
+            return new FileInfo(destination);
+        }
+
+        public void Recycle(FileSystemInfo item)
+        {
+            var assets = Assets(item);
+            recycleBin.Move(item.FullName);
+            if (assets != null)
+            {
+                try
+                {
+                    recycleBin.Move(assets);
+                }
+                catch (Exception error)
+                {
+                    throw new IOException("The note was recycled but its assets remain. Restore the note from the Recycle Bin.", error);
+                }
+            }
+        }
+
+        private static string? Assets(FileSystemInfo item)
+        {
+            if (item is not FileInfo || !IsMarkdown(item.Name))
+                return null;
+
+            var path = Path.ChangeExtension(item.FullName, ".assets");
+            if (!Directory.Exists(path))
+                return null;
+            if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+                throw new IOException("Cannot modify linked attachments.");
+            return path;
+        }
+
+        private static bool IsMarkdown(string name) => name.EndsWith(".md", StringComparison.OrdinalIgnoreCase);
+
+        private static string Destination(DirectoryInfo parent, string name)
+        {
+            ValidateName(name);
+            var path = Path.Combine(parent.FullName, name);
+            if (Path.Exists(path))
+                throw new IOException("That name is already in use.");
+
+            if (name.EndsWith(".assets", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.ChangeExtension(path, ".md"))
+                || IsMarkdown(name) && Directory.Exists(Path.ChangeExtension(path, ".assets")))
+                throw new IOException("That name conflicts with a note or its attachments.");
+
+            return path;
+        }
+
+        private static void ValidateName(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name) || name.Trim() != name || name.EndsWith('.')
+                || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.Contains('\\'))
+                throw new ArgumentException("Enter a valid file or folder name.");
+        }
+    }
+}
