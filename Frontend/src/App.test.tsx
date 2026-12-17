@@ -260,3 +260,33 @@ it("retries against fresh IDs after reconnecting to the same folder without reba
 	const call = request.mock.calls.find(([url]) => url === "/api/files/second/new/save");
 	expect(JSON.parse(call![1]!.body as string)).toMatchObject({ revision: "original", content: { text: "Text draft" } });
 });
+
+it("saves a copy with Ctrl+Shift+S and directs the next Ctrl+S to that copy", async () => {
+	const user = userEvent.setup();
+	const file = { id: "source", name: "A.md", path: "Notes/A.md", relative: "A.md", text: "Source", revision: "1" };
+	const request = vi.fn(async (url: string, options?: RequestInit) => {
+		if (url.endsWith("/recent")) return Response.json({ paths: [] });
+		if (url === "/api/filesystem") return Response.json({ id: "active", path: "Notes" });
+		if (url.includes("/document?")) return Response.json(file);
+		if (url.endsWith("/save-as")) return Response.json({
+			id: "copy", name: "B.md", path: "Other/B.md", relative: "", revision: "2",
+			text: JSON.parse(options!.body as string).content.text,
+		});
+		if (url.endsWith("/copy/save")) return Response.json({ revision: "3", conflict: false });
+		return Response.json([{ ...file, treeNodeType: "Note", hasChildren: false }]);
+	});
+	vi.stubGlobal("fetch", request);
+	render(<App />);
+	await user.click(await screen.findByRole("treeitem", { name: file.name }));
+	await user.type(await screen.findByDisplayValue("Source"), " draft");
+	await user.keyboard("{Control>}{Shift>}s{/Shift}{/Control}");
+	const copy = await screen.findByRole("textbox", { name: "B.md" });
+	await user.type(copy, " copy");
+	await user.keyboard("{Control>}s{/Control}");
+	const call = request.mock.calls.find(([url]) => url === "/api/files/active/copy/save");
+	expect(JSON.parse(call![1]!.body as string)).toMatchObject({ revision: "2", content: { text: "Source draft copy" } });
+	expect(screen.getAllByRole("tab")).toHaveLength(2);
+	await user.click(screen.getByTitle(file.path));
+	expect(screen.getByDisplayValue("Source draft")).toBeTruthy();
+	expect(screen.getByLabelText("Unsaved changes")).toBeTruthy();
+});

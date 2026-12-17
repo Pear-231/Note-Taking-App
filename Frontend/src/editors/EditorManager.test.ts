@@ -82,3 +82,29 @@ it("opens Save As outside the folder and keeps both documents independently save
 	expect(await manager.saveAll()).toBe(true);
 	expect(save.mock.calls.map(([id, content]) => [id, content.text])).toEqual([["a", "Draft"], ["b", "More"]]);
 });
+
+it("keeps every tab open after a partial Save All on close and retries only unsaved documents", async () => {
+	const files = new FilesApi("root");
+	vi.spyOn(files, "read").mockImplementation(async id => ({
+		id, name: id, relative: id, path: id, text: "Initial", revision: "before",
+	}));
+	const save = vi.spyOn(files, "save").mockResolvedValueOnce({ revision: "after", conflict: false })
+		.mockRejectedValueOnce(new Error("Disk full")).mockResolvedValue({ revision: "retry", conflict: false });
+	const manager = new EditorManager(files);
+	manager.open("A.md", "A.md");
+	manager.open("B.md", "B.md");
+	await vi.waitFor(() => expect(manager.documents.every(tab => tab.loaded)).toBe(true));
+	for (const tab of manager.documents) tab.edit("body", "Modified", 8, 8);
+	const close = manager.close(...manager.documents);
+	manager.prompt!.answer("save");
+	await close;
+	expect(manager.documents.map(tab => tab.dirty)).toEqual([false, true]);
+	expect(manager.active?.saveError).toBe("Disk full");
+	expect(manager.active?.text).toBe("Modified");
+	const retry = manager.close(...manager.documents);
+	expect(manager.prompt?.names).toEqual(["B.md"]);
+	manager.prompt!.answer("save");
+	await retry;
+	expect(manager.documents).toHaveLength(0);
+	expect(save.mock.calls.map(([id]) => id)).toEqual(["A.md", "B.md", "B.md"]);
+});
