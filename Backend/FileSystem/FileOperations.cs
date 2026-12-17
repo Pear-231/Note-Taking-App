@@ -20,6 +20,19 @@ namespace Backend.FileSystem
             return new FileInfo(path);
         }
 
+        public FileInfo Add(DirectoryInfo parent, FileInfo source)
+        {
+            parent.Refresh();
+            source.Refresh();
+            if (!parent.Exists || parent.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                throw new IOException("Choose an accessible destination folder.");
+            if (!source.Exists || source.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                throw new IOException("Choose an accessible file that is not a link.");
+
+            var destination = Destination(parent, source.Name);
+            return source.CopyTo(destination, false);
+        }
+
         public FileSystemInfo Move(FileSystemInfo item, DirectoryInfo parent, string name)
         {
             var destination = Destination(parent, name);

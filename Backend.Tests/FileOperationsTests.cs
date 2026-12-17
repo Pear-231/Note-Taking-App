@@ -27,6 +27,31 @@ namespace Backend.Tests
         [TearDown]
         public void TearDown() => _root.Delete(true);
 
+        [TestCase("Export.md")]
+        [TestCase("Scan.pdf")]
+        [TestCase("LICENSE")]
+        public void AddsIndependentCopiesWithoutConvertingContent(string name)
+        {
+            var source = new FileInfo(Path.Combine(_root.FullName, name));
+            byte[] bytes = [0, 255, 13, 10, 65];
+            File.WriteAllBytes(source.FullName, bytes);
+            var destination = _root.CreateSubdirectory("Archive");
+            var copy = _files.Add(destination, source);
+            Assert.That(copy.FullName, Is.EqualTo(Path.Combine(destination.FullName, name)));
+            Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(bytes));
+            File.WriteAllText(copy.FullName, "Edited copy");
+            Assert.That(File.ReadAllBytes(source.FullName), Is.EqualTo(bytes));
+        }
+
+        [Test]
+        public void RejectsMissingSourcesAndDestinations()
+        {
+            var missing = new FileInfo(Path.Combine(_root.FullName, "Missing.txt"));
+            Assert.Throws<IOException>(() => _files.Add(_root, missing));
+            File.WriteAllText(missing.FullName, "Text");
+            Assert.Throws<IOException>(() => _files.Add(new DirectoryInfo(Path.Combine(_root.FullName, "Missing")), missing));
+        }
+
         [Test]
         public void CreatesAndMovesWithoutOverwriting()
         {
