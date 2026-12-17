@@ -13,6 +13,12 @@ export type DocumentData = {
 	hasPreamble?: boolean;
 };
 
+export type AddResult = {
+	added: { id: string; name: string }[];
+	errors: string[];
+	warnings: string[];
+};
+
 export class FilesApi {
 	private readonly url: string;
 
@@ -31,6 +37,10 @@ export class FilesApi {
 
 	public saveAs(name: string, content: DocumentContent, openPaths: string[]) {
 		return this.client.postJson<DocumentData | null>(`${this.url}/save-as`, { name, content, openPaths });
+	}
+
+	public add(parentId: string | null) {
+		return this.client.postJson<AddResult>(`${this.url}/add`, { parentId });
 	}
 
 	public create(parentId: string | null, name: string, isFolder: boolean) {

@@ -1,6 +1,6 @@
 import { asyncDataLoaderFeature, hotkeysCoreFeature, selectionFeature } from "@headless-tree/core";
 import { useTree } from "@headless-tree/react";
-import { type Dispatch, Fragment, type SetStateAction, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type Dispatch, Fragment, type SetStateAction, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FilesApi } from "../../api/filesApi";
 import type { FolderState } from "../../api/fileSystemApi";
 import { Command } from "../../commands/Command";
@@ -61,6 +61,7 @@ function TreeItems({ commands, show, folder, onOpen, parents, expandedItems, set
 	const details = useRef<HTMLDetailsElement>(null);
 	const [editing, setEditing] = useState<{ renameId?: string; parent: string | null; isFolder: boolean; name: string } | null>(null);
 	const [cutId, setCutId] = useState<string | null>(null);
+	const [adding, setAdding] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [message, setMessage] = useState("");
 	const [menu, setMenu] = useState<{ x: number; y: number; id: string | null } | null>(null);
@@ -95,18 +96,18 @@ function TreeItems({ commands, show, folder, onOpen, parents, expandedItems, set
 		features: [asyncDataLoaderFeature, selectionFeature, hotkeysCoreFeature],
 	});
 
+	const refresh = useCallback(async (id: string) => {
+		const children = await fileExplorerTreeBuilder.refresh(id);
+		if (!children) return;
+		const nodes = await Promise.all(children.map(child => fileExplorerTreeBuilder.getNode(child)));
+		for (const node of nodes)
+			tree.getItemInstance(node.id).updateCachedData(node, true);
+		tree.getItemInstance(id).updateCachedChildrenIds(children);
+	}, [tree, fileExplorerTreeBuilder]);
+
 	useEffect(() => {
-		if (!parents) return;
-		for (const id of parents) {
-			fileExplorerTreeBuilder.refresh(id).then(async (children) => {
-				if (!children) return;
-				const nodes = await Promise.all(children.map(child => fileExplorerTreeBuilder.getNode(child)));
-				for (const node of nodes)
-					tree.getItemInstance(node.id).updateCachedData(node, true);
-				tree.getItemInstance(id).updateCachedChildrenIds(children);
-			}).catch((error) => onError(error.message));
-		}
-	}, [parents, tree, fileExplorerTreeBuilder, onError]);
+		for (const id of parents ?? []) void refresh(id).catch(error => onError(error.message));
+	}, [parents, refresh, onError]);
 
 	async function perform(action: () => Promise<unknown>) {
 		setMessage("");
@@ -122,6 +123,21 @@ function TreeItems({ commands, show, folder, onOpen, parents, expandedItems, set
 		const item = tree.getItemInstance(id);
 		const parent = item.isFolder() ? id : item.getParent()?.getId();
 		return parent && parent !== FileExplorerTreeBuilder.rootNodeId ? parent : null;
+	}
+
+	function add(parent: string | null) {
+		show?.();
+		setAdding(true);
+		void perform(async () => {
+			const result = await files.add(parent);
+			if (!details.current) return;
+			setMessage([...result.errors, ...result.warnings].join("\n"));
+			if (!result.added.length) return;
+			details.current.open = true;
+			if (parent) tree.getItemInstance(parent).expand();
+			await refresh(parent ?? FileExplorerTreeBuilder.rootNodeId);
+			tree.setSelectedItems([result.added.at(-1)!.id]);
+		}).finally(() => setAdding(false));
 	}
 
 	function startCreate(parent: string | null, isFolder: boolean) {
@@ -200,10 +216,11 @@ function TreeItems({ commands, show, folder, onOpen, parents, expandedItems, set
 			await navigator.clipboard.writeText(relative ? path.relative : path.path);
 		};
 		const parent = destination(id);
-		const blocked = saving || !!editing;
+		const blocked = saving || adding || !!editing;
 		const inactive = blocked || (!context && !focused);
 		const create = !id || tree.getItemInstance(id).isFolder();
 		return {
+			add: new Command("Add", () => add(parent), blocked),
 			file: new Command("New File", () => startCreate(parent, false), blocked),
 			folder: new Command("New Folder", () => startCreate(parent, true), blocked),
 			cut: new Command("Cut", () => setCutId(id), inactive || !id, "Ctrl+X"),
@@ -236,7 +253,7 @@ function TreeItems({ commands, show, folder, onOpen, parents, expandedItems, set
 		setEditing(null);
 	}, saving);
 	useLayoutEffect(() => commands?.register([
-		current.file, current.folder, current.cut, current.paste, current.rename, current.remove, collapse,
+		current.file, current.folder, current.add, current.cut, current.paste, current.rename, current.remove, collapse,
 	], "[role=treeitem]"));
 
 	const rows = (
@@ -288,7 +305,11 @@ function TreeItems({ commands, show, folder, onOpen, parents, expandedItems, set
 			setMenu({ x: event.clientX, y: event.clientY, id });
 		}}>
 			<ExplorerToolbar file={current.file} folder={current.folder} collapse={collapse} />
-			{message && <p role="alert">{message}</p>}
+			{adding && <p role="status">Adding files…</p>}
+			{message && <div className={styles.message} role="alert">
+				{message}
+				<button onClick={() => setMessage("")}>Dismiss</button>
+			</div>}
 			<details ref={details} open>
 				<summary title={folder.path}>{folder.path.split(/[\\/]/).filter(Boolean).pop()}</summary>
 				{rows}

@@ -77,3 +77,16 @@
 .treeButton[data-cut="true"] .name {
 	opacity: .55;
 }
+
+.message {
+	max-height: 30vh;
+	overflow: auto;
+	overflow-wrap: anywhere;
+	white-space: pre-line;
+	padding: 6px;
+}
+
+.message button {
+	display: block;
+	margin-top: 6px;
+}
