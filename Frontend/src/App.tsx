@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { FileSystemApi, type FolderState } from "./api/fileSystemApi";
 import { FileExplorerTree } from "./fileExplorer/components/FileExplorerTree";
+import styles from "./App.module.css";
 
 const api = new FileSystemApi();
 
@@ -70,8 +71,12 @@ function App() {
 		}
 	}
 
+	const title = folder?.path.split(/[\\/]/).filter(Boolean).pop();
+
 	return (
-		<main>
+		<main className={styles.app}>
+			<header className={styles.bar}>
+				<img src="/notes.svg" width="18" height="18" alt="" />
 			<fieldset disabled={busy || loading}>
 				<button onClick={() => setName("")}>New Folder</button>
 				<button onClick={() => changeFolder(() => api.open())}>Open Folder</button>
@@ -87,23 +92,31 @@ function App() {
 				)}
 				{folder && <button onClick={() => changeFolder(() => api.close())}>Close Folder</button>}
 			</fieldset>
-			{name !== null && (
-				<form onSubmit={(event) => {
-					event.preventDefault();
-					if (!busy && name.trim()) void changeFolder(() => api.create(name.trim()));
-				}}>
-					<input autoFocus required disabled={busy} aria-label="Folder name" placeholder="Folder name"
-						value={name} onChange={(event) => setName(event.target.value)} />
-					<button disabled={busy || !name.trim()}>Choose Location</button>
-					<button type="button" disabled={busy} onClick={() => setName(null)}>Cancel</button>
-				</form>
-			)}
-			{warning && <p role="status">{warning}</p>}
-			{connectionError && <p role="status">{connectionError}</p>}
-			{error && <p role="alert">{error}</p>}
-			{folder && <p>{folder.path}</p>}
-			{folder?.isUnavailable && <p role="alert">Folder unavailable. Waiting for it to return…</p>}
-			{folder && !folder.isUnavailable && <FileExplorerTree key={folder.id} revision={folder.revision} />}
+				<span className={styles.title}>{title ? `${title} — Notes` : "Notes"}</span>
+			</header>
+			<div className={styles.workspace}>
+					<aside className={styles.explorer} aria-label="File Explorer">
+					<h2>Explorer</h2>
+					{name !== null && (
+						<form onSubmit={(event) => {
+							event.preventDefault();
+							if (!busy && name.trim()) void changeFolder(() => api.create(name.trim()));
+						}}>
+							<input autoFocus required disabled={busy} aria-label="Folder name" placeholder="Folder name"
+								value={name} onChange={(event) => setName(event.target.value)} />
+							<button disabled={busy || !name.trim()}>Choose Location</button>
+							<button type="button" disabled={busy} onClick={() => setName(null)}>Cancel</button>
+						</form>
+					)}
+					{warning && <p role="status">{warning}</p>}
+					{connectionError && <p role="status">{connectionError}</p>}
+					{error && <p role="alert">{error}</p>}
+					{folder && <p>{folder.path}</p>}
+					{folder?.isUnavailable && <p role="alert">Folder unavailable. Waiting for it to return…</p>}
+					{folder && !folder.isUnavailable && <FileExplorerTree key={folder.id} revision={folder.revision} />}
+				</aside>
+				<section className={styles.editor} aria-label="Editor" />
+			</div>
 		</main>
 	);
 }

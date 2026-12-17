@@ -1,0 +1,70 @@
+.app {
+	display: flex;
+	flex-direction: column;
+	height: 100dvh;
+	overflow: hidden;
+}
+
+.bar {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 0 9px;
+	min-height: 35px;
+	border-bottom: 1px solid var(--border);
+	user-select: none;
+}
+
+.bar fieldset {
+	display: flex;
+	border: none;
+	padding: 0;
+}
+
+.title {
+	margin: auto;
+	color: var(--muted);
+	font-size: 12px;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.workspace {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+
+.explorer {
+	width: 280px;
+	max-width: 80vw;
+	overflow: auto;
+	border-right: 1px solid var(--border);
+}
+
+.explorer h2 {
+	margin: 0;
+	padding: 0 16px;
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 35px;
+	text-transform: uppercase;
+}
+
+.explorer p {
+	padding: 6px 14px;
+	overflow-wrap: anywhere;
+}
+
+.explorer form {
+	display: flex;
+	flex-wrap: wrap;
+	padding: 8px;
+	gap: 6px;
+}
+
+.editor {
+	flex: 1;
+	background: var(--editor);
+}
