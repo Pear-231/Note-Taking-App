@@ -72,3 +72,12 @@ it("restores paths, active tab and cursor per folder without storing text", asyn
 	finish();
 	localStorage.clear();
 });
+
+it("closes a background tab without changing the active editor", async () => {
+	const user = setup();
+	await screen.findByDisplayValue("Second");
+	await user.pointer({ target: screen.getByTitle("Notes/First/Rome.md"), keys: "[MouseRight]" });
+	await user.click(screen.getByRole("menuitem", { name: "Close" }));
+	expect(screen.getByDisplayValue("Second")).toBeTruthy();
+	expect(screen.getAllByRole("tab")).toHaveLength(1);
+});

@@ -158,3 +158,31 @@ it("opens files on a single click and reuses the tab on a second click", async (
 	await user.click(row);
 	expect(screen.getAllByRole("tab")).toHaveLength(1);
 });
+
+it("disables document commands until a tab opens and keeps file shortcuts out of the editor", async () => {
+	const user = userEvent.setup();
+	const note = { id: "note", name: "Rome.md", text: "Republic", relative: "Rome.md", path: "Notes/Rome.md" };
+	vi.stubGlobal("fetch", async (url: string) => {
+		if (url.endsWith("/recent")) return Response.json({ paths: [] });
+		if (url === "/api/filesystem") return Response.json({ id: "1", path: "Notes" });
+		if (url.includes("/document?")) return Response.json(note);
+		return Response.json([{ ...note, treeNodeType: "Note", hasChildren: false }]);
+	});
+	render(<App />);
+	const row = await screen.findByRole("treeitem", { name: note.name });
+	const item = (name: string) => screen.getByRole("menuitem", { name });
+	await user.click(screen.getByText("File"));
+	expect(item("Close Tab").hasAttribute("disabled")).toBe(true);
+	await user.click(row);
+	const editor = await screen.findByDisplayValue(note.text);
+	await user.click(editor);
+	await user.keyboard("{F2}{Delete}");
+	expect(screen.queryByLabelText("Rename")).toBeNull();
+	await user.click(screen.getByText("Edit"));
+	expect(item("Delete").hasAttribute("disabled")).toBe(true);
+	await user.click(screen.getByText("File"));
+	await user.click(item("Close Tab"));
+	expect(screen.queryByRole("tab")).toBeNull();
+	await user.keyboard("{Control>}b{/Control}");
+	expect(screen.queryByRole("tree")).toBeNull();
+});

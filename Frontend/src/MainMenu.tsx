@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Command } from "./commands/Command";
+import type { Command } from "./commands/Command";
 import type { CommandService } from "./commands/CommandService";
 import styles from "./MainMenu.module.css";
 
@@ -53,18 +53,23 @@ export function MainMenu({ commands, menus }: Props) {
 						onClick={() => setOpen(open === label ? "" : label)}>{label}</button>
 					{open === label && (
 						<div className={styles.menu} role="menu" aria-label={label}>
-							{actions.map(item => typeof item === "string"
-								? commands.get(item) ?? new Command(item, () => {}, true)
-								: item).map((action) => (
-								<Fragment key={action.label}>
-								{action.heading && <div className={styles.heading}>{action.heading}</div>}
-								<button role="menuitem" disabled={action.disabled}
-									title={action.label} onClick={() => {
-										setOpen("");
-										action.run();
-									}}>{action.label}</button>
-								</Fragment>
-							))}
+							{actions.map(item => {
+								const action = typeof item === "string" ? commands.get(item) : item;
+								const name = typeof item === "string" ? item : item.label;
+								return (
+									<Fragment key={name}>
+										{action?.heading && <div className={styles.heading}>{action.heading}</div>}
+										<button role="menuitem" disabled={!action || action.disabled}
+											title={name} onClick={() => {
+												setOpen("");
+												action?.run();
+											}}>
+											{action?.shortcut && <kbd aria-hidden="true">{action.shortcut}</kbd>}
+											{name}
+										</button>
+									</Fragment>
+								);
+							})}
 						</div>
 					)}
 				</div>

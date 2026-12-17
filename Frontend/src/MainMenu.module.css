@@ -21,7 +21,7 @@
 	top: 100%;
 	left: 0;
 	z-index: 4;
-	min-width: 182px;
+	min-width: 218px;
 	max-width: min(440px, 70vw);
 	max-height: 75vh;
 	overflow: auto;
@@ -53,4 +53,16 @@
 	padding: 6px 16px 0;
 	color: var(--muted);
 	font-size: 12px;
+}
+
+.menu kbd {
+	float: right;
+	margin-left: 22px;
+	font: inherit;
+	opacity: 0.75;
+}
+
+.menu button:disabled {
+	color: var(--muted);
+	opacity: 0.6;
 }
