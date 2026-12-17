@@ -27,6 +27,32 @@ namespace Backend.Tests
         [TearDown]
         public void TearDown() => _root.Delete(true);
 
+        [TestCase("Book.md", "Book (1).md", "Book (2).md")]
+        [TestCase("a.b.pdf", "a.b (1).pdf", "a.b (2).pdf")]
+        [TestCase("LICENSE", "LICENSE (1)", "LICENSE (2)")]
+        [TestCase(".env", ".env (1)", ".env (2)")]
+        public void NumbersCopiesInTheSameFolder(string name, string first, string second)
+        {
+            var source = new FileInfo(Path.Combine(_root.FullName, name));
+            File.WriteAllText(source.FullName, "Original");
+            var copy = _files.Add(_root, source);
+            Assert.That(copy.Name, Is.EqualTo(first));
+            File.WriteAllText(copy.FullName, "Keep me");
+            Assert.That(_files.Add(_root, source).Name, Is.EqualTo(second));
+            Assert.That(File.ReadAllText(copy.FullName), Is.EqualTo("Keep me"));
+        }
+
+        [Test]
+        public void AvoidsTakingOwnershipOfAnExistingAssetsFolder()
+        {
+            var destination = _root.CreateSubdirectory("Archive");
+            destination.CreateSubdirectory("Rome.assets");
+            destination.CreateSubdirectory("Rome (1).md");
+            var source = new FileInfo(Path.Combine(_root.FullName, "Rome.md"));
+            File.WriteAllText(source.FullName, "Text");
+            Assert.That(_files.Add(destination, source).Name, Is.EqualTo("Rome (2).md"));
+        }
+
         [TestCase("Export.md")]
         [TestCase("Scan.pdf")]
         [TestCase("LICENSE")]

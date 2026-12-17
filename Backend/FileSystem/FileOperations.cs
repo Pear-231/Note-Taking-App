@@ -29,8 +29,18 @@ namespace Backend.FileSystem
             if (!source.Exists || source.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 throw new IOException("Choose an accessible file that is not a link.");
 
-            var destination = Destination(parent, source.Name);
-            return source.CopyTo(destination, false);
+            ValidateName(source.Name);
+            var extension = source.Extension == source.Name ? "" : source.Extension;
+            var stem = source.Name[..^extension.Length];
+            for (var index = 0; ; index++)
+            {
+                var name = index == 0 ? source.Name : $"{stem} ({index}){extension}";
+                var path = Path.Combine(parent.FullName, name);
+                if (Path.Exists(path) || ConflictsWithAttachments(name, path))
+                    continue;
+
+                return source.CopyTo(path, false);
+            }
         }
 
         public FileSystemInfo Move(FileSystemInfo item, DirectoryInfo parent, string name)
@@ -111,12 +121,15 @@ namespace Backend.FileSystem
             if (Path.Exists(path))
                 throw new IOException("That name is already in use.");
 
-            if (name.EndsWith(".assets", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.ChangeExtension(path, ".md"))
-                || IsMarkdown(name) && Directory.Exists(Path.ChangeExtension(path, ".assets")))
+            if (ConflictsWithAttachments(name, path))
                 throw new IOException("That name conflicts with a note or its attachments.");
 
             return path;
         }
+
+        private static bool ConflictsWithAttachments(string name, string path) =>
+            name.EndsWith(".assets", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.ChangeExtension(path, ".md"))
+            || IsMarkdown(name) && Directory.Exists(Path.ChangeExtension(path, ".assets"));
 
         private static void ValidateName(string name)
         {
