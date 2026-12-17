@@ -40,6 +40,19 @@ namespace Backend.Tests
             Assert.Throws<IOException>(() => _files.Move(folder, folder, "Nested"));
         }
 
+        [Test]
+        public void RenamesAttachmentsAndOnlyChangesRelativeMarkdownLinks()
+        {
+            var note = _files.Create(_root, "Old Rome", false);
+            _root.CreateSubdirectory("Old Rome.assets");
+            const string text = "![Photo](Old%20Rome.assets/image.png)\r\n[Map](./Old%20Rome.assets/map.pdf)\r\n";
+            const string code = "`![Example](Old%20Rome.assets/image.png)`";
+            File.WriteAllText(note.FullName, text + code);
+            var renamed = _files.Move(note, _root, "New Rome.md");
+            Assert.That(File.ReadAllText(renamed.FullName), Is.EqualTo(text.Replace("Old", "New") + code));
+            Assert.That(Directory.Exists(Path.Combine(_root.FullName, "New Rome.assets")), Is.True);
+        }
+
         [TestCase("../outside")]
         [TestCase("..")]
         [TestCase("")]

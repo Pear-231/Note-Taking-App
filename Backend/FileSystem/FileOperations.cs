@@ -36,8 +36,13 @@ namespace Backend.FileSystem
             var target = Path.ChangeExtension(destination, ".assets");
             if (assets != null)
             {
+                if (!IsMarkdown(name))
+                    throw new IOException("Keep the .md extension for a note with attachments.");
                 if (item.Name != name)
-                    throw new IOException("Renaming a note with attachments requires updating its links. Its name has been preserved.");
+                {
+                    AttachmentLinks.Rename(item.FullName, destination, assets, target);
+                    return new FileInfo(destination);
+                }
                 Directory.Move(assets, target);
             }
 
