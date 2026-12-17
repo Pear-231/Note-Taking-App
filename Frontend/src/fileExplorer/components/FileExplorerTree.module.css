@@ -73,3 +73,7 @@
 	border-radius: 0;
 	border-color: var(--focus);
 }
+
+.treeButton[data-cut="true"] .name {
+	opacity: .55;
+}

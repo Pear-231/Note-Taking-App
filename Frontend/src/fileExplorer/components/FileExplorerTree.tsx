@@ -42,6 +42,7 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 
 	const details = useRef<HTMLDetailsElement>(null);
 	const [editing, setEditing] = useState<{ renameId?: string; parent: string | null; isFolder: boolean; name: string } | null>(null);
+	const [cutId, setCutId] = useState<string | null>(null);
 	const [saving, setSaving] = useState(false);
 	const [message, setMessage] = useState("");
 	const [menu, setMenu] = useState<{ x: number; y: number; id: string | null } | null>(null);
@@ -140,6 +141,16 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 		);
 	}
 
+	function paste(parent: string | null) {
+		if (!cutId || cutId === parent) return;
+		void perform(async () => {
+			const moved = await files.move(cutId, parent);
+			setCutId(null);
+			if (parent) tree.getItemInstance(parent).expand();
+			tree.setSelectedItems([moved]);
+		});
+	}
+
 	function actions(id: string | null): MenuAction[] {
 		const copy = async (relative: boolean) => {
 			const path = id ? await files.getPath(id) : { path: folder!.path, relative: "." };
@@ -151,6 +162,8 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 				{ label: "New File", run: () => startCreate(id, false) },
 				{ label: "New Folder", run: () => startCreate(id, true) },
 			] : []),
+			...(id ? [{ label: "Cut", run: () => setCutId(id) }] : []),
+			...(create ? [{ label: "Paste", disabled: !cutId || cutId === id, run: () => paste(id) }] : []),
 			...(id ? [{ label: "Rename", run: () => startRename(id) }] : []),
 			{ label: "Copy Path", run: () => perform(() => copy(false)) },
 			{ label: "Copy Relative Path", run: () => perform(() => copy(true)) },
@@ -167,6 +180,7 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 					{editing?.renameId !== item.getId() && (
 						<button
 							{...item.getProps()}
+							data-cut={cutId === item.getId()}
 							data-id={item.getId()}
 							className={styles.treeButton}
 							title={item.getItemName()}>

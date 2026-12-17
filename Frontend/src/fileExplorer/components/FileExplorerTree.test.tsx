@@ -53,3 +53,13 @@ it("selects the stem on rename and preserves the extension", async () => {
 	expect(request).toHaveBeenCalledWith("/api/files/rootId/rome/rename",
 		expect.objectContaining({ body: JSON.stringify("Republic.md") }));
 });
+
+it("cuts a note and pastes it into another folder", async () => {
+	const { user, request, note } = await renderExplorer();
+	await user.pointer({ target: note, keys: "[MouseRight]" });
+	await user.click(screen.getByRole("menuitem", { name: "Cut" }));
+	await user.pointer({ target: screen.getByText("Archive"), keys: "[MouseRight]" });
+	await user.click(screen.getByRole("menuitem", { name: "Paste" }));
+	expect(request).toHaveBeenCalledWith("/api/files/rootId/rome/move",
+		expect.objectContaining({ body: JSON.stringify({ parentId: "archive" }) }));
+});
