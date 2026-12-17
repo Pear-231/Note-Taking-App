@@ -1,3 +1,4 @@
+import type { Entry } from "../search/useFolderEntries";
 import { FileExplorerApi } from "../api/fileExplorerApi";
 import { FileExplorerTreeNode, TreeNodeType } from "./models/fileExplorerTreeNode";
 
@@ -15,6 +16,28 @@ export class FileExplorerTreeBuilder {
 	public constructor() {
 		this.fileExplorerApi = new FileExplorerApi();
 		this.nodeLookup.set(FileExplorerTreeBuilder.rootNodeId, FileExplorerTreeBuilder.rootNode);
+	}
+
+	public static filter(entries: Entry[], query: string) {
+		const builder = new FileExplorerTreeBuilder();
+		const children = new Map<string, string[]>();
+		const included = new Set<string>();
+		const term = query.toLowerCase();
+		for (const entry of [...entries].reverse()) {
+			if (!included.has(entry.id) && !entry.name.toLowerCase().includes(term)) continue;
+			included.add(entry.parent ?? this.rootNodeId);
+			included.add(entry.id);
+		}
+		children.set(this.rootNodeId, []);
+		for (const entry of entries) {
+			if (!included.has(entry.id)) continue;
+			if (entry.isFolder) children.set(entry.id, []);
+			children.get(entry.parent ?? this.rootNodeId)?.push(entry.id);
+			builder.nodeLookup.set(entry.id, FileExplorerTreeNode.create(entry.id, entry.name,
+				entry.isFolder ? TreeNodeType.Folder : TreeNodeType.Note, entry.isFolder));
+		}
+		for (const [id, ids] of children) builder.childrenByNodeId.set(id, ids);
+		return { builder, expanded: [...children.keys()], empty: !included.size };
 	}
 
 	public createLoadingNodeData(): FileExplorerTreeNode {

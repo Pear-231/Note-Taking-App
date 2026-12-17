@@ -1,6 +1,6 @@
 export class HttpClient {
-	public async getJson<TResponse>(url: string): Promise<TResponse> {
-		return this.readJson(await fetch(url));
+	public async getJson<TResponse>(url: string, signal?: AbortSignal): Promise<TResponse> {
+		return this.readJson(await (signal ? fetch(url, { signal }) : fetch(url)));
 	}
 
 	public async postJson<TResponse>(url: string, value?: unknown): Promise<TResponse> {

@@ -1,3 +1,4 @@
+import { useFolderEntries } from "../../search/useFolderEntries";
 import { asyncDataLoaderFeature, hotkeysCoreFeature, selectionFeature } from "@headless-tree/core";
 import { useTree } from "@headless-tree/react";
 import { type Dispatch, Fragment, type SetStateAction, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -22,10 +23,30 @@ type ExplorerProps = {
 export function FileExplorerTree({ revision = 0, ...props }: ExplorerProps & { revision?: number }) {
 	const [expandedItems, setExpandedItems] = useState([FileExplorerTreeBuilder.rootNodeId]);
 
-	return <Tree {...props} key={revision} expandedItems={expandedItems} setExpandedItems={setExpandedItems} />;
+	const [filter, setFilter] = useState("");
+	const response = useFolderEntries(filter ? props.folder?.id : undefined, revision, props.parents);
+	const entries = response?.data?.entries;
+	const result = useMemo(() => entries && FileExplorerTreeBuilder.filter(entries, filter), [entries, filter]);
+	return <>
+		{props.folder && <div className={styles.filter}>
+			<input type="search" aria-label="Filter files and folders" placeholder="Filter files and folders"
+				value={filter} onChange={event => setFilter(event.target.value)}
+				onKeyDown={event => { if (event.key === "Escape") setFilter(""); }} />
+		</div>}
+		{!filter ? <Tree {...props} key={revision} expandedItems={expandedItems} setExpandedItems={setExpandedItems} />
+			: !result ? <p role="status">{response?.error ?? "Filtering…"}</p>
+			: result.empty ? <p role="status">No matching files or folders</p>
+			: <FilteredTree {...props} key={filter} parents={null} result={result} />}
+	</>;
+}
+
+function FilteredTree({ result, ...props }: ExplorerProps & { result: ReturnType<typeof FileExplorerTreeBuilder.filter> }) {
+	const [expandedItems, setExpandedItems] = useState(result.expanded);
+	return <Tree {...props} builder={result.builder} expandedItems={expandedItems} setExpandedItems={setExpandedItems} />;
 }
 
 type TreeProps = ExplorerProps & {
+	builder?: FileExplorerTreeBuilder;
 	expandedItems: string[];
 	setExpandedItems: Dispatch<SetStateAction<string[]>>;
 };
@@ -45,8 +66,8 @@ function Tree(props: TreeProps) {
 	return <TreeItems {...props} onError={setError} />;
 }
 
-function TreeItems({ commands, show, folder, onOpen, parents, expandedItems, setExpandedItems, onError }: TreeProps & { onError: (message: string) => void }) {
-	const fileExplorerTreeBuilder = useMemo(() => new FileExplorerTreeBuilder(), []);
+function TreeItems({ builder, commands, show, folder, onOpen, parents, expandedItems, setExpandedItems, onError }: TreeProps & { onError: (message: string) => void }) {
+	const fileExplorerTreeBuilder = useMemo(() => builder ?? new FileExplorerTreeBuilder(), [builder]);
 
 	const [focused, setFocused] = useState<string | null>(null);
 	useEffect(() => {
