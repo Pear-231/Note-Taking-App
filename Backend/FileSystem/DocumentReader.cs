@@ -4,6 +4,9 @@ namespace Backend.FileSystem
 
     public class DocumentReader(ActiveFolder folder)
     {
+        internal static bool Supports(string extension) =>
+            extension.Equals(".md", StringComparison.OrdinalIgnoreCase) || extension.Equals(".txt", StringComparison.OrdinalIgnoreCase);
+
         public Document Read(Guid rootId, Guid? id, string? relative) =>
             folder.WithRoot(rootId, root =>
             {
@@ -11,8 +14,7 @@ namespace Backend.FileSystem
                 if (file == null || !file.Exists)
                     throw new IOException("This file is no longer available.");
 
-                if (!file.Extension.Equals(".md", StringComparison.OrdinalIgnoreCase)
-                    && !file.Extension.Equals(".txt", StringComparison.OrdinalIgnoreCase))
+                if (!Supports(file.Extension))
                     throw new IOException("Only Markdown and plain text files can be opened.");
 
                 var bytes = File.ReadAllBytes(file.FullName);

@@ -12,6 +12,29 @@ namespace Backend.Tests
 {
     public class FileSystemControllerTests
     {
+        [Test]
+        public void SearchesNestedDocumentsAndExcludesManagedAssets()
+        {
+            using var root = new TemporaryFolder();
+            var nested = Directory.CreateDirectory(Path.Combine(root.Path, "History"));
+            File.WriteAllText(Path.Combine(nested.FullName, "Rome.md"), "Forum");
+            File.WriteAllText(Path.Combine(nested.FullName, "Other.txt"), "Elsewhere");
+            File.WriteAllText(Path.Combine(nested.FullName, "Map.pdf"), "Forum");
+            var assets = nested.CreateSubdirectory("Rome.assets");
+            File.WriteAllText(Path.Combine(assets.FullName, "Secret.txt"), "Forum");
+            using var folder = new ActiveFolder();
+            folder.Open(root.Path);
+            var search = new SearchController(folder, new FileSystemService());
+            var id = folder.Current!.Id;
+            var names = search.Search(id, null, default).Entries;
+            Assert.That(names.Select(entry => entry.Name), Is.EquivalentTo(new[] { "History", "Rome.md", "Other.txt", "Map.pdf" }));
+            var results = search.Search(id, "forum", default).Entries;
+            Assert.That(results, Has.Count.EqualTo(2));
+            Assert.That(results.Single(entry => entry.Text == "Forum").Name, Is.EqualTo("Rome.md"));
+            Assert.That(results.Single(entry => entry.Name == "Other.txt").Text, Is.Null);
+            Assert.Throws<IOException>(() => search.Search(Guid.NewGuid(), null, default));
+        }
+
         private class Dialogs : IFileDialogService
         {
             public string? Selection { get; set; }

@@ -6,8 +6,7 @@ namespace Backend.FileSystem
     {
         public static SaveResult Write(FileInfo file, DocumentContent content, string? expectedRevision)
         {
-            if (!file.Extension.Equals(".md", StringComparison.OrdinalIgnoreCase)
-                && !file.Extension.Equals(".txt", StringComparison.OrdinalIgnoreCase))
+            if (!DocumentReader.Supports(file.Extension))
                 throw new ArgumentException("Select a Markdown or plain text file.");
 
             var bytes = content.Encode();
