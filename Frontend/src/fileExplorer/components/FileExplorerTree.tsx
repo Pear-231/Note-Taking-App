@@ -1,6 +1,6 @@
 import { asyncDataLoaderFeature, hotkeysCoreFeature, selectionFeature } from "@headless-tree/core";
 import { useTree } from "@headless-tree/react";
-import { type Dispatch, type SetStateAction, useEffect, useMemo, useState } from "react";
+import { type Dispatch, Fragment, type SetStateAction, useEffect, useMemo, useRef, useState } from "react";
 import { FilesApi } from "../../api/filesApi";
 import type { FolderState } from "../../api/fileSystemApi";
 import { ContextMenu, type MenuAction } from "./ContextMenu";
@@ -39,6 +39,9 @@ function Tree(props: TreeProps) {
 function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }: TreeProps & { onError: (message: string) => void }) {
 	const fileExplorerTreeBuilder = useMemo(() => new FileExplorerTreeBuilder(), []);
 
+	const details = useRef<HTMLDetailsElement>(null);
+	const [editing, setEditing] = useState<{ parent: string | null; isFolder: boolean; name: string } | null>(null);
+	const [saving, setSaving] = useState(false);
 	const [message, setMessage] = useState("");
 	const [menu, setMenu] = useState<{ x: number; y: number; id: string | null } | null>(null);
 	const files = useMemo(() => new FilesApi(folder?.id ?? ""), [folder?.id]);
@@ -87,12 +90,47 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 		}
 	}
 
+	function startCreate(parent: string | null, isFolder: boolean) {
+		if (details.current) details.current.open = true;
+		if (parent) tree.getItemInstance(parent).expand();
+		setMessage("");
+		setEditing({ parent, isFolder, name: "" });
+	}
+
+	function input(parent: string | null, level: number) {
+		if (!editing || editing.parent !== parent) return null;
+		return (
+			<input autoFocus className={styles.input} style={{ marginLeft: level * 14 + 22 }}
+				aria-label={editing.isFolder ? "New folder name" : "New file name"}
+				value={editing.name} readOnly={saving}
+				onChange={event => setEditing({ ...editing, name: event.target.value })}
+				onBlur={() => { if (!saving) setEditing(null); }}
+				onKeyDown={event => {
+					event.stopPropagation();
+					if (saving || event.nativeEvent.isComposing) return;
+					if (event.key === "Escape") setEditing(null);
+					if (event.key !== "Enter" || !editing.name.trim()) return;
+					setSaving(true);
+					void perform(async () => {
+						const id = await files.create(parent, editing.name, editing.isFolder);
+						tree.setSelectedItems([id]);
+						setEditing(null);
+					}).finally(() => setSaving(false));
+				}} />
+		);
+	}
+
 	function actions(id: string | null): MenuAction[] {
 		const copy = async (relative: boolean) => {
 			const path = id ? await files.getPath(id) : { path: folder!.path, relative: "." };
 			await navigator.clipboard.writeText(relative ? path.relative : path.path);
 		};
+		const create = !id || tree.getItemInstance(id).isFolder();
 		return [
+			...(create ? [
+				{ label: "New File", run: () => startCreate(id, false) },
+				{ label: "New Folder", run: () => startCreate(id, true) },
+			] : []),
 			{ label: "Copy Path", run: () => perform(() => copy(false)) },
 			{ label: "Copy Relative Path", run: () => perform(() => copy(true)) },
 		];
@@ -102,11 +140,12 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 		<div
 			{...tree.getContainerProps()}
 			className={styles.tree}>
+			{input(null, 0)}
 			{tree.getItems().map((item) => (
+				<Fragment key={item.getId()}>
 				<button
 					{...item.getProps()}
 					data-id={item.getId()}
-					key={item.getId()}
 					className={styles.treeButton}
 					title={item.getItemName()}>
 					<span className={styles.guides} style={{ width: item.getItemMeta().level * 14 }} />
@@ -124,6 +163,8 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 					</svg>
 					<span className={styles.name}>{item.getItemName()}</span>
 				</button>
+				{input(item.getId(), item.getItemMeta().level + 1)}
+				</Fragment>
 			))}
 		</div>
 	);
@@ -138,7 +179,7 @@ function TreeItems({ folder, parents, expandedItems, setExpandedItems, onError }
 			setMenu({ x: event.clientX, y: event.clientY, id });
 		}}>
 			{message && <p role="alert">{message}</p>}
-			<details open>
+			<details ref={details} open>
 				<summary title={folder.path}>{folder.path.split(/[\\/]/).filter(Boolean).pop()}</summary>
 				{rows}
 			</details>

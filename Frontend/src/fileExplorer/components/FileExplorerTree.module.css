@@ -63,3 +63,13 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
+
+.tree .input {
+	display: block;
+	height: var(--row);
+	width: 70%;
+	min-width: 100px;
+	padding: 0 4px;
+	border-radius: 0;
+	border-color: var(--focus);
+}

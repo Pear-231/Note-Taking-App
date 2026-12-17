@@ -116,3 +116,20 @@ it("offers folder actions in the empty explorer and dismisses the menu with Esca
 	await user.click(screen.getByText("Cancel"));
 	expect(screen.getByText("No folder open")).toBeTruthy();
 });
+
+it("creates a file inside the folder targeted by the context menu", async () => {
+	const user = userEvent.setup();
+	const request = vi.fn(async (url: string, options?: RequestInit) => {
+		if (url.endsWith("/recent")) return Response.json({ paths: [] });
+		if (url === "/api/filesystem") return Response.json({ id: "active", path: "Notes", revision: 0 });
+		if (options?.method === "POST") return Response.json("new");
+		return Response.json(url.includes("?") ? [] : [{ id: "history", name: "History", treeNodeType: "Folder", hasChildren: false }]);
+	});
+	vi.stubGlobal("fetch", request);
+	render(<App />);
+	await user.pointer({ target: await screen.findByText("History"), keys: "[MouseRight]" });
+	await user.click(screen.getByRole("menuitem", { name: "New File" }));
+	await user.type(screen.getByLabelText("New file name"), "Rome{Enter}");
+	await waitFor(() => expect(request).toHaveBeenCalledWith("/api/files/active/create",
+		expect.objectContaining({ body: JSON.stringify({ parentId: "history", name: "Rome", isFolder: false }) })));
+});
