@@ -6,12 +6,37 @@ namespace Backend.Tests
     public class ActiveFolderTests
     {
         [Test]
+        public void ExternalChangesAdvanceTheRevisionOnlyForTheActiveFolder()
+        {
+            var root = Directory.CreateTempSubdirectory();
+            try
+            {
+                using var active = new ActiveFolder();
+                var first = root.CreateSubdirectory("First");
+                var second = root.CreateSubdirectory("Second");
+                active.Open(first.FullName);
+                var path = Path.Combine(first.FullName, "Note.md");
+                File.WriteAllText(path, "Text");
+                Assert.That(() => active.Current!.Revision, Is.GreaterThan(0L).After(5000, 25));
+                active.Open(second.FullName);
+                File.Delete(path);
+                Assert.That(active.Current!.Revision, Is.Zero);
+                second.CreateSubdirectory("New");
+                Assert.That(() => active.Current!.Revision, Is.GreaterThan(0L).After(5000, 25));
+            }
+            finally
+            {
+                root.Delete(true);
+            }
+        }
+
+        [Test]
         public void FailedChangesLeaveTheOpenFolderIntact()
         {
             var root = Directory.CreateTempSubdirectory();
             try
             {
-                var active = new ActiveFolder();
+                using var active = new ActiveFolder();
                 active.Create(root.FullName, "Notes");
                 var current = active.Current;
                 Assert.That(current?.Path, Is.EqualTo(Path.Combine(root.FullName, "Notes")));

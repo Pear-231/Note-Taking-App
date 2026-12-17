@@ -2,12 +2,16 @@ namespace Backend.FileSystem
 {
     public record FolderState(Guid Id, string Path, long Revision);
 
-    public class ActiveFolder
+    public class ActiveFolder : IDisposable
     {
         private readonly Lock _lock = new();
         private readonly Dictionary<Guid, string> _paths = [];
         private readonly Dictionary<string, Guid> _ids = [];
         private DirectoryInfo? _root;
+        private FolderState? _state;
+        private FileSystemWatcher? _watcher;
+
+        public void Dispose() => Close();
 
         public Guid GetId(FileSystemInfo item)
         {
@@ -50,7 +54,6 @@ namespace Backend.FileSystem
                 return null;
             }
         }
-        private FolderState? _state;
 
         public FolderState? Current
         {
@@ -70,10 +73,37 @@ namespace Backend.FileSystem
             folder.EnumerateFileSystemInfos().Any();
             lock (_lock)
             {
+                var watcher = new FileSystemWatcher(folder.FullName) { IncludeSubdirectories = true };
+                watcher.Created += OnChanged;
+                watcher.Deleted += OnChanged;
+                watcher.Changed += OnChanged;
+                watcher.Renamed += OnChanged;
+                watcher.Error += OnChanged;
+                try
+                {
+                    watcher.EnableRaisingEvents = true;
+                }
+                catch
+                {
+                    watcher.Dispose();
+                    throw;
+                }
+
+                _watcher?.Dispose();
+                _watcher = watcher;
                 _paths.Clear();
                 _ids.Clear();
                 _root = new DirectoryInfo(Path.TrimEndingDirectorySeparator(folder.FullName));
                 _state = new FolderState(Guid.NewGuid(), folder.FullName, 0);
+            }
+        }
+
+        private void OnChanged(object sender, EventArgs args)
+        {
+            lock (_lock)
+            {
+                if (_watcher == sender && _state != null)
+                    _state = _state with { Revision = _state.Revision + 1 };
             }
         }
 
@@ -99,6 +129,8 @@ namespace Backend.FileSystem
             {
                 _paths.Clear();
                 _ids.Clear();
+                _watcher?.Dispose();
+                _watcher = null;
                 _root = null;
                 _state = null;
             }
