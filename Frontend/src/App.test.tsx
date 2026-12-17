@@ -79,3 +79,18 @@ it("reports a missing root instead of showing an empty tree", async () => {
 	expect((await screen.findByRole("alert")).textContent).toContain("Folder unavailable");
 	expect(screen.queryByRole("tree")).toBeNull();
 });
+
+it("retains the resized explorer when hidden and reopened from View", async () => {
+	vi.stubGlobal("fetch", async () => Response.json(null));
+	const user = userEvent.setup();
+	render(<App />);
+	const divider = screen.getByRole("separator");
+	divider.focus();
+	await user.keyboard("{ArrowRight}");
+	expect(divider.getAttribute("aria-valuenow")).toBe("296");
+	await user.click(screen.getByLabelText("Toggle Explorer"));
+	expect(screen.queryByRole("separator")).toBeNull();
+	await user.click(screen.getByText("View"));
+	await user.click(screen.getByText("Show Explorer"));
+	expect(screen.getByRole("separator").getAttribute("aria-valuenow")).toBe("296");
+});

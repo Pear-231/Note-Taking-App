@@ -43,32 +43,11 @@
 	min-height: 0;
 }
 
-.explorer {
-	width: 280px;
-	max-width: 80vw;
-	overflow: auto;
-	border-right: 1px solid var(--border);
-}
-
-.explorer h2 {
-	margin: 0;
-	padding: 0 16px;
-	font-size: 11px;
-	font-weight: 500;
-	line-height: 35px;
-	text-transform: uppercase;
-}
-
-.explorer p {
-	padding: 6px 14px;
-	overflow-wrap: anywhere;
-}
-
-.explorer form {
-	display: flex;
-	flex-wrap: wrap;
-	padding: 8px;
-	gap: 6px;
+.toggle {
+	margin-left: auto;
+	border: none;
+	background: transparent;
+	padding: 4px;
 }
 
 .editor {

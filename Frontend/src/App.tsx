@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { FileSystemApi, type FolderState } from "./api/fileSystemApi";
+import { ExplorerPanel } from "./ExplorerPanel";
 import { FileExplorerTree } from "./fileExplorer/components/FileExplorerTree";
 import { MainMenu } from "./MainMenu";
 import styles from "./App.module.css";
@@ -102,10 +103,17 @@ function App() {
 					View: [{ label: visible ? "Hide Explorer" : "Show Explorer", run: () => setVisible(!visible) }],
 				}} />
 				<span className={styles.title}>{title ? `${title} — Notes` : "Notes"}</span>
+				<button className={styles.toggle} aria-label="Toggle Explorer" title="Toggle Explorer"
+					aria-pressed={visible} onClick={() => setVisible(!visible)}>
+					<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+						<rect x="1.5" y="2" width="13" height="12" rx="1" />
+						<path d="M6 2v12" />
+						{visible && <path d="M3 4h1.5v8H3z" fill="currentColor" />}
+					</svg>
+				</button>
 			</header>
 			<div className={styles.workspace}>
-				<aside hidden={!visible} className={styles.explorer} aria-label="File Explorer">
-					<h2>Explorer</h2>
+				<ExplorerPanel visible={visible}>
 					{name !== null && (
 						<form onSubmit={(event) => {
 							event.preventDefault();
@@ -123,7 +131,7 @@ function App() {
 					{folder && <p>{folder.path}</p>}
 					{folder?.isUnavailable && <p role="alert">Folder unavailable. Waiting for it to return…</p>}
 					{folder && !folder.isUnavailable && <FileExplorerTree key={folder.id} revision={folder.revision} />}
-				</aside>
+				</ExplorerPanel>
 				<section className={styles.editor} aria-label="Editor" />
 			</div>
 		</main>
