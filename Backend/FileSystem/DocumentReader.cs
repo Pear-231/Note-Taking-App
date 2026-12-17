@@ -25,7 +25,7 @@ namespace Backend.FileSystem
                     content.HasPreamble, DocumentContent.RevisionOf(bytes));
             });
 
-        private static FileInfo Resolve(DirectoryInfo root, string? relative)
+        internal static FileInfo Resolve(DirectoryInfo root, string? relative)
         {
             if (string.IsNullOrWhiteSpace(relative) || Path.IsPathRooted(relative))
                 throw new ArgumentException("Select a file inside the open folder.");

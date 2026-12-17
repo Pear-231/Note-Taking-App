@@ -58,14 +58,14 @@ namespace Backend.Controllers
         }
 
         public record AddedFile(Guid Id, string Name);
-        public record AddResult(List<AddedFile> Added, List<string> Errors);
+        public record AddResult(List<AddedFile> Added, List<string> Errors, List<string> Warnings);
 
         [HttpPost("add")]
         public async Task<AddResult> Add(Guid rootId, DestinationRequest request, [FromServices] IFileDialogService dialogs)
         {
             folder.WithRoot(rootId, root => Parent(root, request.ParentId));
             var selection = await dialogs.SelectFiles();
-            var result = new AddResult([], []);
+            var result = new AddResult([], [], []);
             foreach (var path in selection)
             {
                 HttpContext.RequestAborted.ThrowIfCancellationRequested();
@@ -81,6 +81,20 @@ namespace Backend.Controllers
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
                 {
                     result.Errors.Add($"{Path.GetFileName(path)}: {error.Message}");
+                }
+            }
+            foreach (var note in result.Added.Where(item => item.Name.EndsWith(".md", StringComparison.OrdinalIgnoreCase)))
+            {
+                try
+                {
+                    var missing = folder.WithRoot(rootId, root =>
+                        AttachmentLinks.Missing(root, folder.RequireDocument(note.Id)).ToArray());
+                    foreach (var url in missing)
+                        result.Warnings.Add($"{note.Name}: missing or inaccessible link to {url}");
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    result.Warnings.Add($"{note.Name}: could not check links. {error.Message}");
                 }
             }
             return result;

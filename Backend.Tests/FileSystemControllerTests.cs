@@ -48,7 +48,7 @@ namespace Backend.Tests
             Assert.That((await cancelled.Content.ReadFromJsonAsync<FilesController.AddResult>())!.Added, Is.Empty);
             var note = Path.Combine(source.Path, "Notes.md");
             var pdf = Path.Combine(source.Path, "Book.pdf");
-            File.WriteAllText(note, "Original");
+            File.WriteAllText(note, "[Read](Book.pdf) ![Map](Lost%20map.png) [Site](https://example.org)");
             File.WriteAllBytes(pdf, [0, 1, 2, 255]);
             dialogs.Files = [note, Path.Combine(source.Path, "Missing.jpg"), pdf];
             using var added = await client.PostAsJsonAsync(url, destination);
@@ -56,6 +56,8 @@ namespace Backend.Tests
             var result = (await added.Content.ReadFromJsonAsync<FilesController.AddResult>())!;
             Assert.That(result.Added.Select(file => file.Name), Is.EqualTo(new[] { "Notes.md", "Book.pdf" }));
             Assert.That(result.Errors.Single(), Does.Contain("Missing.jpg"));
+            Assert.That(result.Warnings.Single(), Does.Contain("Lost%20map.png"));
+            Assert.That(File.ReadAllBytes(Path.Combine(archive.FullName, "Notes.md")), Is.EqualTo(File.ReadAllBytes(note)));
             Assert.That(folder.Require(result.Added[0].Id).FullName, Is.EqualTo(Path.Combine(archive.FullName, "Notes.md")));
             Assert.That(File.ReadAllBytes(Path.Combine(archive.FullName, "Book.pdf")), Is.EqualTo(File.ReadAllBytes(pdf)));
             Assert.That(Directory.GetFiles(root.Path), Is.Empty);

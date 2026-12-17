@@ -10,6 +10,35 @@ namespace Backend.FileSystem
         private static readonly MarkdownPipeline _pipeline = new MarkdownPipelineBuilder().UsePreciseSourceLocation().Build();
         private static readonly UTF8Encoding _encoding = new(false, true);
 
+        public static IEnumerable<string> Missing(DirectoryInfo root, FileInfo note)
+        {
+            var content = DocumentContent.Decode(File.ReadAllBytes(note.FullName));
+            var links = Markdown.Parse(content.Text, _pipeline).Descendants<LinkInline>();
+            foreach (var url in links.Select(link => link.Url).OfType<string>().Distinct())
+            {
+                var path = url.Split('#', '?')[0];
+                if (path.Length == 0 || Path.IsPathRooted(path) || Uri.TryCreate(path, UriKind.Absolute, out _))
+                    continue;
+
+                if (!Exists(root, note.DirectoryName!, path))
+                    yield return url;
+            }
+        }
+
+        private static bool Exists(DirectoryInfo root, string directory, string path)
+        {
+            try
+            {
+                var fullPath = Path.GetFullPath(Uri.UnescapeDataString(path), directory);
+                var relative = Path.GetRelativePath(root.FullName, fullPath);
+                return relative == "." || DocumentReader.Resolve(root, relative).Exists || Directory.Exists(fullPath);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                return false;
+            }
+        }
+
         public static void Rename(string source, string destination, string assets, string target)
         {
             // Decode bytes directly to preserve the original BOM and line endings.
