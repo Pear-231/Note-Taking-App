@@ -1,4 +1,7 @@
 {
+  "scripts": {
+    "demo": "node Frontend/demo.mjs"
+  },
   "dependencies": {
     "@headless-tree/core": "^1.6.3",
     "@headless-tree/react": "^1.6.3"

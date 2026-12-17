@@ -12,8 +12,10 @@ builder.Services
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
     });
 
-builder.Services.AddSingleton(new RecentFolders(Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Note-Taking-App", "folders.json")));
+var demoDirectory = builder.Environment.IsDevelopment() ? builder.Configuration["DemoDirectory"] : null;
+var settingsDirectory = demoDirectory ?? Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Note-Taking-App");
+builder.Services.AddSingleton(new RecentFolders(Path.Combine(settingsDirectory, "folders.json")));
 builder.Services.AddSingleton<ActiveFolder>();
 builder.Services.AddSingleton<FileSystemService>();
 builder.Services.AddSingleton<IRecycleBin, RecycleBin>();
