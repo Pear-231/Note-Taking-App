@@ -4,6 +4,7 @@ export type FolderState = {
 	id: string;
 	path: string;
 	revision: number;
+	isUnavailable: boolean;
 };
 
 export class FileSystemApi {

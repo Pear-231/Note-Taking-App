@@ -1,6 +1,6 @@
 namespace Backend.FileSystem
 {
-    public record FolderState(Guid Id, string Path, long Revision);
+    public record FolderState(Guid Id, string Path, long Revision, bool IsUnavailable = false);
 
     public class ActiveFolder : IDisposable
     {
@@ -76,7 +76,7 @@ namespace Backend.FileSystem
                 if (_root == null)
                     return null;
 
-                var item = _root as FileSystemInfo;
+                FileSystemInfo item = _root;
                 if (id.HasValue)
                 {
                     if (!_paths.TryGetValue(id.Value, out var path))
@@ -85,13 +85,15 @@ namespace Backend.FileSystem
                 }
 
                 // A previously listed folder can be replaced by a junction between requests.
-                for (FileSystemInfo? current = item; current != null; current = current is FileInfo file ? file.Directory : ((DirectoryInfo)current).Parent)
+                FileSystemInfo? current = item;
+                while (current != null)
                 {
                     current.Refresh();
                     if (!current.Exists || current.Attributes.HasFlag(FileAttributes.ReparsePoint))
                         return null;
                     if (current.FullName == _root.FullName)
                         return item;
+                    current = current is FileInfo file ? file.Directory : ((DirectoryInfo)current).Parent;
                 }
                 return null;
             }
@@ -102,7 +104,28 @@ namespace Backend.FileSystem
             get
             {
                 lock (_lock)
+                {
+                    if (_root == null || _state == null)
+                        return null;
+
+                    _root.Refresh();
+                    if (!_root.Exists || _root.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                        return _state = _state with { IsUnavailable = true };
+
+                    if (_state.IsUnavailable || _watcher?.EnableRaisingEvents != true)
+                    {
+                        try
+                        {
+                            Watch(_root);
+                            _state = _state with { Revision = _state.Revision + 1, IsUnavailable = false };
+                        }
+                        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+                        {
+                            return _state = _state with { IsUnavailable = true };
+                        }
+                    }
                     return _state;
+                }
             }
         }
 
@@ -115,30 +138,35 @@ namespace Backend.FileSystem
             folder.EnumerateFileSystemInfos().Any();
             lock (_lock)
             {
-                var watcher = new FileSystemWatcher(folder.FullName) { IncludeSubdirectories = true };
-                watcher.Created += OnChanged;
-                watcher.Deleted += OnChanged;
-                watcher.Changed += OnChanged;
-                watcher.Renamed += OnChanged;
-                watcher.Error += OnChanged;
-                try
-                {
-                    watcher.EnableRaisingEvents = true;
-                }
-                catch
-                {
-                    watcher.Dispose();
-                    throw;
-                }
-
-                _watcher?.Dispose();
-                _watcher = watcher;
+                Watch(folder);
                 _paths.Clear();
                 _ids.Clear();
                 _root = new DirectoryInfo(Path.TrimEndingDirectorySeparator(folder.FullName));
                 _state = new FolderState(Guid.NewGuid(), _root.FullName, 0);
                 Remember(_root.FullName);
             }
+        }
+
+        private void Watch(DirectoryInfo folder)
+        {
+            var watcher = new FileSystemWatcher(folder.FullName) { IncludeSubdirectories = true };
+            watcher.Created += OnChanged;
+            watcher.Deleted += OnChanged;
+            watcher.Changed += OnChanged;
+            watcher.Renamed += OnChanged;
+            watcher.Error += OnChanged;
+            try
+            {
+                watcher.EnableRaisingEvents = true;
+            }
+            catch
+            {
+                watcher.Dispose();
+                throw;
+            }
+
+            _watcher?.Dispose();
+            _watcher = watcher;
         }
 
         private void OnChanged(object sender, EventArgs args)

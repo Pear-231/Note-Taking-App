@@ -23,7 +23,9 @@ function App() {
 				const current = await api.getCurrent();
 				if (cancelled) return;
 				setConnectionError("");
-				setFolder(previous => previous?.id === current?.id && previous?.revision === current?.revision ? previous : current);
+				setFolder((previous) => previous?.id === current?.id
+					&& previous?.revision === current?.revision
+					&& previous?.isUnavailable === current?.isUnavailable ? previous : current);
 			} catch {
 				if (!cancelled) setConnectionError("Cannot refresh folders. Retrying…");
 			} finally {
@@ -100,7 +102,8 @@ function App() {
 			{connectionError && <p role="status">{connectionError}</p>}
 			{error && <p role="alert">{error}</p>}
 			{folder && <p className="small text-secondary text-break">{folder.path}</p>}
-			{folder && <FileExplorerTree key={folder.id} revision={folder.revision} />}
+			{folder?.isUnavailable && <p role="alert">Folder unavailable. Waiting for it to return…</p>}
+			{folder && !folder.isUnavailable && <FileExplorerTree key={folder.id} revision={folder.revision} />}
 		</main>
 	);
 }

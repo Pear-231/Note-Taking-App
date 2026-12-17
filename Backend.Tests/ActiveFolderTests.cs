@@ -6,6 +6,29 @@ namespace Backend.Tests
     public class ActiveFolderTests
     {
         [Test]
+        public void DistinguishesAMissingRootFromAnEmptyFolderAndResumesWatching()
+        {
+            var root = Directory.CreateTempSubdirectory();
+            try
+            {
+                using var active = new ActiveFolder();
+                var folder = root.CreateSubdirectory("Notes");
+                active.Open(folder.FullName);
+                folder.Delete();
+                Assert.That(active.Current!.IsUnavailable, Is.True);
+                folder.Create();
+                var restored = active.Current!;
+                Assert.That(restored.IsUnavailable, Is.False);
+                folder.CreateSubdirectory("History");
+                Assert.That(() => active.Current!.Revision, Is.GreaterThan(restored.Revision).After(5000, 25));
+            }
+            finally
+            {
+                root.Delete(true);
+            }
+        }
+
+        [Test]
         public void ExternalChangesAdvanceTheRevisionOnlyForTheActiveFolder()
         {
             var root = Directory.CreateTempSubdirectory();

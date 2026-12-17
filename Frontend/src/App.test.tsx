@@ -66,3 +66,13 @@ it("opens a recently used folder without another dialog", async () => {
 	await user.selectOptions(await screen.findByRole("combobox", { name: "Open Recent" }), folder.path);
 	expect(await screen.findByRole("button", { name: "Close Folder" })).toBeTruthy();
 });
+
+it("reports a missing root instead of showing an empty tree", async () => {
+	vi.stubGlobal("fetch", async (url: string) => url.endsWith("/recent")
+		? Response.json({ paths: [], warning: null })
+		: Response.json({ id: "1", path: "Notes", revision: 1, isUnavailable: true }));
+
+	render(<App />);
+	expect((await screen.findByRole("alert")).textContent).toContain("Folder unavailable");
+	expect(screen.queryByRole("tree")).toBeNull();
+});
