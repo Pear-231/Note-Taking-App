@@ -1,0 +1,48 @@
+.find, .input {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	min-width: 0;
+}
+
+.find {
+	position: absolute;
+	top: 35px;
+	right: 12px;
+	z-index: 3;
+	width: min(420px, 95%);
+	padding: 6px;
+	background: var(--editor);
+	border: 1px solid var(--border);
+	box-shadow: 0 4px 12px #0006;
+}
+
+.find span {
+	white-space: nowrap;
+	margin: 0 5px;
+	color: var(--muted);
+}
+
+.input {
+	flex: 1;
+}
+
+.input input {
+	min-width: 0;
+	flex: 1;
+}
+
+.find button, .input button {
+	background: transparent;
+	border: 1px solid transparent;
+	padding: 3px 5px;
+}
+
+.input button[aria-pressed=true] {
+	border-color: var(--focus);
+	background: var(--selected);
+}
+
+.find button:hover, .input button:hover {
+	background: var(--hover);
+}

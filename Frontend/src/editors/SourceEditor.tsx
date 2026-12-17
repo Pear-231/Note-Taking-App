@@ -1,3 +1,4 @@
+import { Find } from "../search/Find";
 import type { EditorManager } from "./EditorManager";
 import { SourceBody } from "./SourceBody";
 import { type ChangeEvent, useLayoutEffect, useRef, useState } from "react";
@@ -184,6 +185,7 @@ export function SourceEditor({ document, manager, commands, changed, run }: Prop
 
 	return (
 		<>
+			<Find note={document} body={body} title={title} commands={commands} />
 			{document.title !== null && <input ref={title} className={styles.noteTitle}
 				aria-label="Note title" placeholder="Title" value={document.title} {...control("title")} />}
 			<div ref={host} className={styles.source} onKeyDownCapture={control("body").onKeyDownCapture} />

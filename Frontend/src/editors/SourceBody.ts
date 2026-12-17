@@ -1,7 +1,20 @@
-import { EditorView } from "@codemirror/view";
+import { StateEffect, StateField } from "@codemirror/state";
+import { Decoration, type DecorationSet, EditorView } from "@codemirror/view";
+import type { Match } from "../search/SearchQuery";
 import type { EditorManager } from "./EditorManager";
 import { imagePreviews } from "./imagePreviews";
 import type { TextDocument } from "./TextDocument";
+
+const highlight = StateEffect.define<DecorationSet>();
+const highlights = StateField.define<DecorationSet>({
+	create: () => Decoration.none,
+	update(value, transaction) {
+		for (const effect of transaction.effects)
+			if (effect.is(highlight)) return effect.value;
+		return value.map(transaction.changes);
+	},
+	provide: field => EditorView.decorations.from(field),
+});
 
 export class SourceBody {
 	readonly view: EditorView;
@@ -19,6 +32,7 @@ export class SourceBody {
 			doc: note.body,
 			extensions: [
 				EditorView.lineWrapping,
+				highlights,
 				EditorView.contentAttributes.of({ "aria-label": note.name, "data-source": "true", spellcheck: "false" }),
 				EditorView.theme({
 					"&": { height: "100%" },
@@ -63,6 +77,16 @@ export class SourceBody {
 		this.setSelectionRange(note.selectionStart, note.selectionEnd);
 		this.view.scrollDOM.scrollTop = note.scrollTop;
 		this.view.scrollDOM.scrollLeft = note.scrollLeft;
+	}
+
+	highlight(matches: Match[], active?: Match) {
+		const ranges = matches.filter(match => match.field === "body" && match.end <= this.view.state.doc.length)
+			.map(match => Decoration.mark({
+				attributes: { style: match === active ? "background:#995522;color:white" : "background:#80662388" },
+			}).range(match.start, match.end));
+		this.view.dispatch({ effects: highlight.of(Decoration.set(ranges)) });
+		if (active?.field === "body" && active.end <= this.view.state.doc.length)
+			this.view.dispatch({ effects: EditorView.scrollIntoView(active.start, { y: "center" }) });
 	}
 
 	get value() { return this.view.state.doc.toString(); }
