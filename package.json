@@ -1,5 +1,6 @@
 {
   "scripts": {
+    "release": "npm --prefix Frontend run build && dotnet publish Backend/Backend.csproj -c Release -r win-x64 --self-contained true -p:NotesRelease=true -p:PublishSingleFile=true -o dist/win-x64",
     "demo": "node Frontend/demo.mjs"
   },
   "dependencies": {

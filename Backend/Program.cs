@@ -2,7 +2,29 @@ using Backend.FileSystem;
 using Backend.Services;
 using System.Text.Json.Serialization;
 
+#if NOTES_RELEASE
+using var reopen = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\PersonalNotes.Reopen", out var first);
+if (args is ["--backup" or "--restore", ..])
+{
+    NotesTray.RunBackup(args, first);
+    return;
+}
+if (!first)
+{
+    reopen.Set();
+    return;
+}
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    ContentRootPath = AppContext.BaseDirectory,
+    EnvironmentName = Environments.Production
+});
+builder.Configuration.Sources.Clear();
+builder.Logging.ClearProviders();
+builder.WebHost.ConfigureKestrel(options => options.Listen(System.Net.IPAddress.Loopback, NotesTray.Port));
+#else
 var builder = WebApplication.CreateBuilder(args);
+#endif
 
 builder.Services
     .AddControllers()
@@ -15,6 +37,10 @@ builder.Services
 var demoDirectory = builder.Environment.IsDevelopment() ? builder.Configuration["DemoDirectory"] : null;
 var settingsDirectory = demoDirectory ?? Path.Combine(
     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Note-Taking-App");
+#if NOTES_RELEASE
+if (args is ["--settings-directory", var directory, ..])
+    settingsDirectory = Path.GetFullPath(directory);
+#endif
 builder.Services.AddSingleton(new RecentFolders(Path.Combine(settingsDirectory, "folders.json")));
 builder.Services.AddSingleton<ActiveFolder>();
 builder.Services.AddSingleton<FileSystemService>();
@@ -58,6 +84,9 @@ app.Use(async (context, next) =>
     }
 });
 
+#if NOTES_RELEASE
+Frontend.Map(app);
+#else
 app.UseDefaultFiles();
 app.MapStaticAssets();
 
@@ -68,6 +97,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+#endif
 
 app.UseAuthorization();
 
@@ -76,6 +106,11 @@ app.MapHub<FolderHub>("/api/changes");
 
 app.MapGet("/api/health", () => Results.Ok());
 
-app.MapFallbackToFile("/index.html");
+app.MapFallback("/api/{**path}", () => Results.NotFound());
 
+#if NOTES_RELEASE
+NotesTray.Run(app, reopen, !args.Contains("--no-browser"));
+#else
+app.MapFallbackToFile("/index.html");
 app.Run();
+#endif

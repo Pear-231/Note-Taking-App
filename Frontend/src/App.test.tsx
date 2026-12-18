@@ -345,10 +345,12 @@ it("opens an unopened title match and searches the draft instead of the saved te
 	await user.keyboard("{Control>}{Shift>}f{/Shift}{/Control}");
 	const search = screen.getByLabelText("Search notes");
 	await user.type(search, "Forum");
-	await user.click(await screen.findByRole("button", { name: "Title Forum" }));
+	await screen.findByRole("button", { name: "Title Forum" });
+	await user.keyboard("{Enter}");
 	const title = await screen.findByLabelText<HTMLInputElement>("Note title");
 	await waitFor(() => expect(document.activeElement).toBe(title));
 	expect([title.selectionStart, title.selectionEnd]).toEqual([0, 5]);
+	expect(title.value).toBe("Forum");
 	await user.clear(title);
 	await user.type(title, "Senate");
 	expect(await screen.findByText("No matches")).toBeTruthy();

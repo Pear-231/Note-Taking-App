@@ -53,6 +53,7 @@ export function SearchPanel({ manager, root, revision, parents, input, visible }
 			return;
 		}
 		if (event.key === "Enter" && event.target === input.current) {
+			event.preventDefault();
 			(rows[0]?.parentElement?.querySelector<HTMLButtonElement>("[data-match]") ?? rows[0])?.click();
 			return;
 		}

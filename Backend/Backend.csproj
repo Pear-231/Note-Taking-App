@@ -17,4 +17,24 @@
     <PackageReference Include="Swashbuckle.AspNetCore" Version="7.2.0" />
   </ItemGroup>
 
+  <PropertyGroup Condition="'$(NotesRelease)' == 'true'">
+    <AssemblyName>Notes</AssemblyName>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>Properties/Notes.ico</ApplicationIcon>
+    <DefineConstants>$(DefineConstants);NOTES_RELEASE</DefineConstants>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+    <DebugType>none</DebugType>
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(NotesRelease)' == 'true'">
+    <Content Remove="appsettings*.json" />
+    <EmbeddedResource Include="../Frontend/dist/**/*" LogicalName="Web/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <Target Name="CheckFrontend" BeforeTargets="PrepareForBuild" Condition="'$(NotesRelease)' == 'true'">
+    <Error Condition="!Exists('../Frontend/dist/index.html')" Text="Build the frontend before publishing Notes." />
+  </Target>
+
 </Project>
