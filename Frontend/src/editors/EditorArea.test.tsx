@@ -169,6 +169,21 @@ it("previews the unsaved draft without loading remote images and keeps the view 
 	expect(mode().value).toBe("Markdown Preview");
 });
 
+it("keeps the preview readable when a local image fails and preserves the draft", async () => {
+	const user = setup();
+	const markdown = "\n\n| Place | Date |\n| --- | --- |\n| Rome | Friday |\n\n![Map](Rome.assets/map.png)";
+	appendText(await findSource("Second"), markdown);
+	const mode = () => screen.getByRole("combobox", { name: "Editor mode" });
+	await user.selectOptions(mode(), "Markdown Preview");
+	expect(screen.getByRole("region", { name: "Markdown table" }).contains(screen.getByRole("table"))).toBe(true);
+	fireEvent.error(screen.getByRole("img", { name: "Map" }));
+	expect(screen.getByText("Image unavailable · Map")).toBeTruthy();
+	await user.selectOptions(mode(), "Text Editor");
+	const raw = screen.getByLabelText("Rome.md", { selector: ".cm-content" });
+	const editor = EditorView.findFromDOM(raw.closest<HTMLElement>(".cm-editor")!)!;
+	expect(editor.state.doc.toString()).toBe("Second" + markdown);
+});
+
 it("groups tab actions and restores focus after keyboard navigation", async () => {
 	const user = setup();
 	await findSource("Second");
