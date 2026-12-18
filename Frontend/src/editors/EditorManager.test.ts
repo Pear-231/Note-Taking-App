@@ -132,3 +132,50 @@ it("keeps a picked image in its original tab and undoes the whole reference", as
 	note.redo();
 	expect(note.body).toContain("A.assets/");
 });
+
+it("saves only the affected folder's drafts before recycling and keeps siblings open", async () => {
+	const files = new FilesApi("root");
+	vi.spyOn(files, "read").mockImplementation(async id => ({
+		id, name: "A.md", path: id, relative: id + "\\A.md", text: "Initial",
+	}));
+	vi.spyOn(files, "getPath").mockResolvedValue({ path: "Notes/Trip", relative: "Trip" });
+	const save = vi.spyOn(files, "save").mockResolvedValue({ revision: "2", conflict: false });
+	const recycle = vi.spyOn(files, "recycle").mockResolvedValue(true);
+	const manager = new EditorManager(files);
+	manager.open("Trip", "A.md");
+	manager.open("Trips", "A.md");
+	await vi.waitFor(() => expect(manager.documents.every(tab => tab.loaded)).toBe(true));
+	for (const tab of manager.documents) tab.edit("body", "Draft", 5, 5);
+	const pending = manager.recycle("folder");
+	await vi.waitFor(() => expect(manager.prompt?.names).toEqual(["Trip\\A.md"]));
+	manager.prompt!.answer("save");
+	expect(await pending).toBe(true);
+	expect(save).toHaveBeenCalledTimes(1);
+	expect(save.mock.invocationCallOrder[0]).toBeLessThan(recycle.mock.invocationCallOrder[0]);
+	expect(manager.documents.map(tab => tab.id)).toEqual(["Trips"]);
+	expect(manager.active?.dirty).toBe(true);
+});
+
+it("keeps drafts after cancellation, failed saves and failed recycling", async () => {
+	const files = new FilesApi("root");
+	vi.spyOn(files, "read").mockResolvedValue({ id: "a", name: "A.md", path: "A.md", relative: "A.md", text: "Initial" });
+	vi.spyOn(files, "getPath").mockResolvedValue({ path: "A.md", relative: "A.md" });
+	vi.spyOn(files, "save").mockRejectedValue(new Error("Full"));
+	const recycle = vi.spyOn(files, "recycle").mockRejectedValueOnce(new Error("Unavailable")).mockResolvedValue(true);
+	const manager = new EditorManager(files);
+	manager.open("a", "A.md");
+	await vi.waitFor(() => expect(manager.active?.loaded).toBe(true));
+	manager.active!.edit("body", "Draft", 5, 5);
+	for (const choice of ["cancel", "save", "discard", "discard"] as const) {
+		const pending = manager.recycle("a");
+		await vi.waitFor(() => expect(manager.prompt?.deleting).toBe(true));
+		expect(manager.active?.text).toBe("Draft");
+		manager.prompt!.answer(choice);
+		if (choice !== "discard") {
+			expect(await pending).toBe(false);
+			expect(recycle).not.toHaveBeenCalled();
+		} else if (!recycle.mock.calls.length) await expect(pending).rejects.toThrow("Unavailable");
+		else expect(await pending).toBe(true);
+	}
+	expect(manager.documents).toHaveLength(0);
+});

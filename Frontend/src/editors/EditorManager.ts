@@ -3,7 +3,7 @@ import type { FileChange } from "../api/folderNotifications";
 import { TextDocument } from "./TextDocument";
 
 type Choice = "save" | "discard" | "cancel";
-export type ClosePrompt = { names: string[]; answer: (choice: Choice) => void };
+export type ClosePrompt = { deleting: boolean; names: string[]; answer: (choice: Choice) => void };
 
 export class EditorManager {
 	private tabs: TextDocument[] = [];
@@ -132,12 +132,12 @@ export class EditorManager {
 
 	public prompt?: ClosePrompt;
 
-	public async prepareClose(documents: readonly TextDocument[] = this.tabs) {
+	public async prepareClose(documents: readonly TextDocument[] = this.tabs, deleting = false) {
 		if (this.prompt || documents.some(tab => tab.saving)) return false;
 		const dirty = documents.filter(tab => tab.dirty);
 		if (!dirty.length) return true;
 		const choice = await new Promise<Choice>(answer => {
-			this.prompt = { names: dirty.map(tab => tab.relative || tab.path || tab.name), answer };
+			this.prompt = { deleting, names: dirty.map(tab => tab.relative || tab.path || tab.name), answer };
 			this.notify();
 		});
 		this.prompt = undefined;
@@ -265,9 +265,33 @@ export class EditorManager {
 		return this.files.reveal(document.id);
 	}
 
+	public async recycle(id: string) {
+		const files = this.files;
+		const target = this.tabs.length ? await files.getPath(id) : undefined;
+		const relative = target?.relative.replaceAll("\\", "/");
+		const affected = this.tabs.filter(tab => {
+			const path = tab.relative.replaceAll("\\", "/");
+			return tab.id === id || (relative && (path === relative || path.startsWith(relative + "/")));
+		});
+		if (affected.some(tab => tab.saving || tab.inserting))
+			throw new Error("Wait for the file operation to finish before deleting.");
+		const drafts = affected.map(tab => ({ tab, text: tab.text }));
+		if (!await this.prepareClose(affected, true)) return false;
+		if (this.files !== files || drafts.some(({ tab, text }) => tab.text !== text || tab.saving || tab.inserting))
+			throw new Error("The selection changed. Try deleting again.");
+		if (!await files.recycle(id)) return false;
+		this.remove(drafts.filter(({ tab, text }) => tab.text === text && !tab.saving && !tab.inserting)
+			.map(({ tab }) => tab));
+		return true;
+	}
+
 	public async close(...documents: TextDocument[]) {
 		if (documents.some(tab => tab.saving)) return;
 		if (documents.some(tab => tab.dirty) && !await this.prepareClose(documents)) return;
+		this.remove(documents);
+	}
+
+	private remove(documents: TextDocument[]) {
 		this.tabs = this.tabs.filter(tab => !documents.includes(tab));
 		this.history = this.history.filter(tab => !documents.includes(tab));
 		this.notify();

@@ -224,6 +224,7 @@ function App() {
 						)}
 						{folder && !folder.isUnavailable && (
 							<FileExplorerTree showAssets={showAssets} commands={commands} show={showExplorer} key={folder.id} folder={folder} revision={generation} parents={parents}
+								onRecycle={id => manager.recycle(id)}
 								onOpen={(id, name) => {
 									if (TextDocument.supports(name)) manager.open(id, name);
 								}} />

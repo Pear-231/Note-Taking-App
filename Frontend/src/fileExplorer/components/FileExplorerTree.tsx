@@ -18,6 +18,7 @@ type ExplorerProps = {
 	show?: () => void;
 	folder?: FolderState;
 	parents?: string[] | null;
+	onRecycle?: (id: string) => Promise<boolean>;
 	onOpen?: (id: string, name: string) => void;
 };
 
@@ -67,7 +68,7 @@ function Tree(props: TreeProps) {
 	return <TreeItems {...props} onError={setError} />;
 }
 
-function TreeItems({ builder, showAssets, commands, show, folder, onOpen, parents, expandedItems, setExpandedItems, onError }: TreeProps & { onError: (message: string) => void }) {
+function TreeItems({ builder, showAssets, commands, show, folder, onOpen, onRecycle, parents, expandedItems, setExpandedItems, onError }: TreeProps & { onError: (message: string) => void }) {
 	const fileExplorerTreeBuilder = useMemo(() => builder ?? new FileExplorerTreeBuilder(showAssets), [builder, showAssets]);
 
 	const [focused, setFocused] = useState<string | null>(null);
@@ -227,7 +228,12 @@ function TreeItems({ builder, showAssets, commands, show, folder, onOpen, parent
 		const extra = item.isFolder() ? " and all its contents" : " and any associated attachments";
 		if (!window.confirm(`Move "${item.getItemName()}"${extra} to the Recycle Bin?`)) return;
 		void perform(async () => {
-			await files.recycle(id);
+			setSaving(true);
+			try {
+				if (!await (onRecycle ? onRecycle(id) : files.recycle(id))) return;
+			} finally {
+				setSaving(false);
+			}
 			if (cutId === id) setCutId(null);
 			tree.setSelectedItems([]);
 		});

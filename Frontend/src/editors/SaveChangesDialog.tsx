@@ -17,11 +17,11 @@ export function SaveChangesDialog({ prompt }: { prompt: ClosePrompt }) {
 				event.preventDefault();
 				prompt.answer("cancel");
 			}}>
-			<h2 id="save-heading">Save changes before closing?</h2>
+			<h2 id="save-heading">{prompt.deleting ? "Save changes before moving to the Recycle Bin?" : "Save changes before closing?"}</h2>
 			<ul>{prompt.names.map(name => <li key={name}>{name}</li>)}</ul>
 			<footer>
 				<button onClick={() => prompt.answer("save")}>{prompt.names.length > 1 ? "Save All" : "Save"}</button>
-				<button onClick={() => prompt.answer("discard")}>Don't Save</button>
+				<button onClick={() => prompt.answer("discard")}>{prompt.deleting ? "Discard" : "Don't Save"}</button>
 				<button onClick={() => prompt.answer("cancel")}>Cancel</button>
 			</footer>
 		</dialog>
