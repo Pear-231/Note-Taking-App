@@ -11,7 +11,14 @@ namespace Backend.Tests
         private class TestBin : IRecycleBin
         {
             public List<string> Paths { get; } = [];
-            public void Move(string path) => Paths.Add(path);
+            public string? Unsupported { get; set; }
+
+            public void Move(string path)
+            {
+                if (path == Unsupported)
+                    throw new PlatformNotSupportedException("This location does not support recycling.");
+                Paths.Add(path);
+            }
         }
 
         private DirectoryInfo _root = null!;
@@ -130,6 +137,31 @@ namespace Backend.Tests
         public void RejectsInvalidNames(string name)
         {
             Assert.Throws<ArgumentException>(() => _files.Create(_root, name, false));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void RecyclingFailureDoesNotFallBackToDeletion(bool failOnNote)
+        {
+            var note = _files.Create(_root, "Trip.md", false);
+            var assets = _root.CreateSubdirectory("Trip.assets");
+            var image = Path.Combine(assets.FullName, "Map.png");
+            File.WriteAllText(note.FullName, "Draft");
+            File.WriteAllText(image, "Original");
+            _bin.Unsupported = failOnNote ? note.FullName : assets.FullName;
+            if (failOnNote)
+            {
+                Assert.Throws<PlatformNotSupportedException>(() => _files.Recycle(note));
+                Assert.That(_bin.Paths, Is.Empty);
+                Assert.That(File.ReadAllText(note.FullName), Is.EqualTo("Draft"));
+            }
+            else
+            {
+                var error = Assert.Throws<IOException>(() => _files.Recycle(note));
+                Assert.That(_bin.Paths, Is.EqualTo(new[] { note.FullName }));
+                Assert.That(error!.Message, Does.Contain("Restore").And.Contain("Trip.md").And.Contain("Trip.assets"));
+            }
+            Assert.That(File.ReadAllText(image), Is.EqualTo("Original"));
         }
 
         [Test]

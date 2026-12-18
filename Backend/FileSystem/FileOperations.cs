@@ -94,7 +94,11 @@ namespace Backend.FileSystem
                 }
                 catch (Exception error)
                 {
-                    throw new IOException("The note was recycled but its assets remain. Restore the note from the Recycle Bin.", error);
+                    var name = Path.GetFileName(assets);
+                    var recovery = Directory.Exists(assets)
+                        ? $"Restore \"{item.Name}\" from the Recycle Bin. \"{name}\" remains in its original folder."
+                        : $"Restore \"{item.Name}\" from the Recycle Bin and check it for \"{name}\" too.";
+                    throw new IOException($"The note was recycled but recycling its attachments could not be confirmed. {recovery}", error);
                 }
             }
         }

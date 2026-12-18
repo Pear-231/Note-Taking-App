@@ -18,11 +18,20 @@ namespace Backend.Services
                 throw new PlatformNotSupportedException("Recycling requires Windows.");
 
             // A shell delete with "allow undo" can permanently delete an item that Windows cannot recycle.
-            var bin = SHGetKnownFolderItem(_recycleBinFolder, 0, 0, typeof(IShellItem).GUID);
-            var item = CreateItem(Path.GetFullPath(path));
-            var recycled = GetTransferSource(item).RecycleItem(item, bin, 0);
-            if (recycled == null || Path.Exists(path))
-                throw new IOException($"Windows could not move \"{path}\" to the Recycle Bin.");
+            var fullPath = Path.GetFullPath(path);
+            var message = $"Windows could not recycle \"{Path.GetFileName(fullPath)}\". Check the original location and the Recycle Bin.";
+            try
+            {
+                var bin = SHGetKnownFolderItem(_recycleBinFolder, 0, 0, typeof(IShellItem).GUID);
+                var item = CreateItem(fullPath);
+                var recycled = GetTransferSource(item).RecycleItem(item, bin, 0);
+                if (recycled == null || Path.Exists(fullPath))
+                    throw new IOException(message);
+            }
+            catch (COMException error)
+            {
+                throw new IOException(message, error);
+            }
         }
 
         private static IShellItem CreateItem(string path) => SHCreateItemFromParsingName(path, 0, typeof(IShellItem).GUID);
