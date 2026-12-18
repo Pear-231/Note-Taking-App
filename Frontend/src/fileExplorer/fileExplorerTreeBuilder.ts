@@ -1,3 +1,4 @@
+import { defaults, type Match, SearchQuery } from "../search/SearchQuery";
 import type { Entry } from "../search/useFolderEntries";
 import { FileExplorerApi } from "../api/fileExplorerApi";
 import { FileExplorerTreeNode, TreeNodeType } from "./models/fileExplorerTreeNode";
@@ -22,9 +23,12 @@ export class FileExplorerTreeBuilder {
 		const builder = new FileExplorerTreeBuilder();
 		const children = new Map<string, string[]>();
 		const included = new Set<string>();
-		const term = query.toLowerCase();
+		const search = new SearchQuery({ ...defaults, text: query });
+		const matches = new Map<string, Match[]>();
 		for (const entry of [...entries].reverse()) {
-			if (!included.has(entry.id) && !entry.name.toLowerCase().includes(term)) continue;
+			const found = search.matches(entry.name);
+			if (found.length) matches.set(entry.id, found);
+			else if (!included.has(entry.id)) continue;
 			included.add(entry.parent ?? this.rootNodeId);
 			included.add(entry.id);
 		}
@@ -37,7 +41,7 @@ export class FileExplorerTreeBuilder {
 				entry.isFolder ? TreeNodeType.Folder : TreeNodeType.Note, entry.isFolder, entry.isAsset));
 		}
 		for (const [id, ids] of children) builder.childrenByNodeId.set(id, ids);
-		return { builder, expanded: [...children.keys()], empty: !included.size };
+		return { builder, matches, expanded: [...children.keys()], empty: !included.size };
 	}
 
 	public createLoadingNodeData(): FileExplorerTreeNode {

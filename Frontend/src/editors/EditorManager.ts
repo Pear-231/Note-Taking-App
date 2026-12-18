@@ -1,17 +1,37 @@
 import { FilesApi } from "../api/filesApi";
 import type { FileChange } from "../api/folderNotifications";
-import { TextDocument } from "./TextDocument";
+import { type EditorMode, TextDocument } from "./TextDocument";
 
 type Choice = "save" | "discard" | "cancel";
 export type ClosePrompt = { deleting: boolean; names: string[]; answer: (choice: Choice) => void };
 
 export class EditorManager {
+	private defaultEditor: EditorMode = "Markdown Editor";
 	private tabs: TextDocument[] = [];
 	private history: TextDocument[] = [];
 	private readonly listeners = new Set<() => void>();
 	private version = 0;
 
-	public constructor(private files: FilesApi) {}
+	public constructor(private files: FilesApi) {
+		try {
+			const mode = localStorage.getItem("notes.markdownEditor");
+			if (mode === "Text Editor" || mode === "Markdown Preview") this.defaultEditor = mode;
+		} catch { /* Storage may be unavailable. */ }
+	}
+
+	public setDefaultEditor(mode: EditorMode) {
+		this.defaultEditor = mode;
+		try { localStorage.setItem("notes.markdownEditor", mode); } catch { /* Keep the session preference. */ }
+		this.notify();
+	}
+
+	public get markdownEditor() { return this.defaultEditor; }
+
+	private createDocument(id: string, name: string) {
+		const tab = new TextDocument(id, name);
+		tab.setEditor(this.defaultEditor);
+		return tab;
+	}
 
 	public reconnect(files: FilesApi) {
 		this.files = files;
@@ -73,7 +93,7 @@ export class EditorManager {
 
 	public async insertImages(tab: TextDocument, images?: File[], position?: number) {
 		if (!tab.canInsertImage || !this.tabs.includes(tab)) return;
-		const { id, body } = tab;
+		const { id, editorText: body, editor } = tab;
 		const start = position ?? tab.selectionStart;
 		const end = position ?? tab.selectionEnd;
 		const links: string[] = [];
@@ -92,7 +112,7 @@ export class EditorManager {
 			this.notify();
 		}
 		if (links.length && this.tabs.includes(tab)) {
-			if (tab.body !== body || tab.id !== id)
+			if (tab.editorText !== body || tab.editor !== editor || tab.id !== id)
 				throw new Error("The note changed. The images were kept in its attachment folder.");
 			const prefix = start && body[start - 1] !== "\n" ? "\n" : "";
 			const suffix = body[end] === "\n" ? "" : "\n";
@@ -115,7 +135,7 @@ export class EditorManager {
 			if (!data) return;
 			let copy = this.tabs.find(item => item.id === data.id);
 			if (!copy) {
-				copy = new TextDocument(data.id, data.name);
+				copy = this.createDocument(data.id, data.name);
 				this.tabs.push(copy);
 			}
 			copy.apply(data);
@@ -158,7 +178,7 @@ export class EditorManager {
 						const path = state?.relative;
 						if (!path || typeof path !== "string" || seen.has(path)) continue;
 						seen.add(path);
-						const tab = new TextDocument("restore:" + path, path.split(/[\\/]/).pop()!);
+						const tab = this.createDocument("restore:" + path, path.split(/[\\/]/).pop()!);
 						tab.relative = path;
 						for (const field of ["selectionStart", "selectionEnd", "scrollTop", "scrollLeft"] as const)
 							if (Number.isFinite(state[field])) tab[field] = state[field];
@@ -210,11 +230,13 @@ export class EditorManager {
 	public open(id: string, name: string, location?: TextDocument["location"]) {
 		const existing = this.tabs.find(tab => tab.id === id);
 		if (existing) {
+			if (location && /\.md$/i.test(name)) existing.setEditor("Markdown Editor");
 			existing.location = location;
 			this.activate(existing);
 			return;
 		}
-		const document = new TextDocument(id, name);
+		const document = this.createDocument(id, name);
+		if (location && /\.md$/i.test(name)) document.setEditor("Markdown Editor");
 		document.location = location;
 		this.tabs.push(document);
 		this.activate(document);

@@ -39,18 +39,21 @@ class Preview extends WidgetType {
 	}
 }
 
+export function localImage(url: string) {
+	try {
+		const path = decodeURIComponent(url.replace(/^<|>$/g, "").split(/[?#]/)[0]);
+		if (/^(?![/\\])(?!.*:).*\.(png|jpe?g|gif)$/i.test(path)) return path;
+	} catch { return; }
+}
+
 function destinations(text: string) {
 	const images: { path: string; from: number; to: number }[] = [];
 	parser.parse(text).iterate({ enter(node) {
 		if (node.name !== "Image") return;
 		const url = node.node.getChild("URL");
 		if (!url) return;
-		try {
-			const raw = text.slice(url.from, url.to).replace(/^<|>$/g, "").split(/[?#]/)[0];
-			const path = decodeURIComponent(raw);
-			if (!/^(?![/\\])(?!.*:).*\.(png|jpe?g|gif)$/i.test(path)) return;
-			images.push({ path, from: url.from, to: url.to });
-		} catch { return; }
+		const path = localImage(text.slice(url.from, url.to));
+		if (path) images.push({ path, from: url.from, to: url.to });
 	} });
 	return images;
 }

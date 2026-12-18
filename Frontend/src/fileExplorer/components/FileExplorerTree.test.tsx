@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { CommandService } from "../../commands/CommandService";
+import { ExplorerPanel } from "../../ExplorerPanel";
 import { FileExplorerTree } from "./FileExplorerTree";
 
 afterEach(() => {
@@ -43,7 +44,9 @@ async function renderExplorer() {
 	vi.stubGlobal("fetch", request);
 	const commands = new CommandService();
 	render(<div onKeyDown={event => commands.handleShortcut(event.nativeEvent)}>
-		<FileExplorerTree commands={commands} folder={{ id: "rootId", path: "Notes", revision: 0, isUnavailable: false }} />
+		<ExplorerPanel visible>
+			<FileExplorerTree commands={commands} folder={{ id: "rootId", path: "Notes", revision: 0, isUnavailable: false }} />
+		</ExplorerPanel>
 	</div>);
 	const note = await screen.findByText("Rome.md");
 	return { user, request, note };
@@ -93,4 +96,37 @@ it("scopes shortcuts to the focused row and leaves the inline input alone", asyn
 	await user.keyboard("{Control>}v{/Control}");
 	expect(request).toHaveBeenCalledWith("/api/files/rootId/rome/move",
 		expect.objectContaining({ body: JSON.stringify({ parentId: "archive" }) }));
+});
+
+it("creates at the root when right-clicking empty panel space after selecting a folder", async () => {
+	const { user, request } = await renderExplorer();
+	await user.click(screen.getByText("Archive"));
+	await user.pointer({ target: screen.getByRole("complementary", { name: "File Explorer" }), keys: "[MouseRight]" });
+	expect(screen.queryByRole("menuitem", { name: "Delete" })).toBeNull();
+	await user.click(screen.getByRole("menuitem", { name: "New File" }));
+	await user.keyboard("Draft.md{Enter}");
+	expect(request).toHaveBeenCalledWith("/api/files/rootId/create",
+		expect.objectContaining({ body: JSON.stringify({ parentId: null, name: "Draft.md", isFolder: false }) }));
+});
+
+it("offers root actions from the heading when the filter has no matches", async () => {
+	const user = userEvent.setup();
+	vi.stubGlobal("fetch", async () => Response.json({ entries: [], skipped: 0 }));
+	render(<ExplorerPanel visible>
+		<FileExplorerTree filter="missing" folder={{ id: "rootId", path: "Notes", revision: 0, isUnavailable: false }} />
+	</ExplorerPanel>);
+	await screen.findByText("No matching files or folders");
+	await user.pointer({ target: screen.getByRole("heading"), keys: "[MouseRight]" });
+	await user.click(screen.getByRole("menuitem", { name: "New Folder" }));
+	expect(screen.getByLabelText("New folder name")).toBe(document.activeElement);
+});
+
+it("shows file shortcuts and wraps between the first and last explorer actions", async () => {
+	const { user, note } = await renderExplorer();
+	await user.pointer({ target: note, keys: "[MouseRight]" });
+	expect(screen.getByRole("menuitem", { name: "Rename" }).querySelector("kbd")?.textContent).toBe("F2");
+	await user.keyboard("{ArrowUp}");
+	expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Copy Relative Path" }));
+	await user.keyboard("{Home}");
+	expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Cut" }));
 });

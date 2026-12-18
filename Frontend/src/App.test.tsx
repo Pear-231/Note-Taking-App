@@ -371,9 +371,16 @@ it("filters unopened folders and returns to a collapsed tree", async () => {
 	});
 	render(<App />);
 	await screen.findByRole("treeitem", { name: "History" });
-	await user.type(screen.getByLabelText("Filter files and folders"), "repub");
-	expect(await screen.findByRole("treeitem", { name: child.name })).toBeTruthy();
+	await user.keyboard("{Control>};{/Control}");
+	expect(document.activeElement).toBe(screen.getByLabelText("Filter files and folders"));
+	await user.keyboard("repub");
+	const match = await screen.findByRole("treeitem", { name: child.name });
+	expect(match.querySelector("mark")?.textContent).toBe("Repub");
+	expect(screen.getByRole("treeitem", { name: parent.name }).querySelector("mark")).toBeNull();
+	await user.keyboard("{ArrowDown}");
+	expect(document.activeElement).toBe(match);
 	await user.keyboard("{Escape}");
+	expect(document.activeElement).toBe(screen.getByLabelText("Filter files and folders"));
 	await screen.findByRole("treeitem", { name: "History" });
 	expect(screen.queryByRole("treeitem", { name: child.name })).toBeNull();
 });
@@ -411,6 +418,9 @@ it("shows managed folders and their files on request and keeps them read-only", 
 	await user.click(screen.getByText("Hide Asset Folders"));
 	await screen.findByText("No matching files or folders");
 	expect(screen.queryByText(image.name)).toBeNull();
+	await user.click(screen.getByRole("button", { name: "Clear search" }));
+	expect(await screen.findByRole("treeitem", { name: note.name })).toBeTruthy();
+	expect(document.activeElement).toBe(screen.getByLabelText("Filter files and folders"));
 });
 
 it("refreshes search and FileExplorer when a recycled folder returns with new IDs", async () => {
@@ -432,7 +442,8 @@ it("refreshes search and FileExplorer when a recycled folder returns with new ID
 	}
 	render(<App />);
 	await screen.findByRole("treeitem", { name: "History" });
-	await user.click(screen.getByRole("button", { name: "Search" }));
+	expect(screen.queryByRole("toolbar", { name: "Sidebar" })).toBeNull();
+	await user.selectOptions(screen.getByRole("combobox", { name: "Search scope" }), "notes");
 	await user.type(screen.getByLabelText("Search notes"), "Forum");
 	await screen.findByText("1 matching file");
 	notify(false);
@@ -440,8 +451,67 @@ it("refreshes search and FileExplorer when a recycled folder returns with new ID
 	await waitFor(() => expect(screen.queryByTitle("History")).toBeNull());
 	notify(true);
 	await screen.findByText("1 matching file");
-	await user.click(screen.getByRole("button", { name: "File Explorer" }));
+	await user.click(screen.getByLabelText("Search notes"));
+	await user.keyboard("{Escape}");
 	await user.click(await screen.findByRole("treeitem", { name: "History" }));
 	const restored = await screen.findByRole("treeitem", { name: "Rome.md" });
 	expect(restored.dataset.id).toBe("rome2");
+});
+
+it("navigates grouped menus and skips disabled commands", async () => {
+	const user = userEvent.setup();
+	vi.stubGlobal("fetch", async (url: string) => Response.json(url.endsWith("/recent") ? { paths: [] } : null));
+	render(<App />);
+	await screen.findByText("No folder open");
+	const file = screen.getByRole("button", { name: "File" });
+	file.focus();
+	await user.keyboard("{ArrowUp}");
+	const open = screen.getByRole("menuitem", { name: "Open Folder" });
+	expect(document.activeElement).toBe(open);
+	expect(open.querySelector("kbd")?.textContent).toBe("Ctrl+O");
+	expect(screen.getByRole("menu").querySelectorAll("[role=separator]")).toHaveLength(3);
+	await user.keyboard("{Home}");
+	expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "New Folder" }));
+	await user.keyboard("{End}");
+	expect(document.activeElement).toBe(open);
+	await user.keyboard("{ArrowLeft}");
+	expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Hide Explorer" }));
+	await user.hover(file);
+	expect(screen.getByRole("menu", { name: "File" })).toBeTruthy();
+	await user.keyboard("{Escape}");
+	expect(document.activeElement).toBe(file);
+	expect(screen.queryByRole("menu")).toBeNull();
+});
+
+it("limits Explorer width without losing the saved preference and dismisses the narrow overlay on open", async () => {
+	const user = userEvent.setup();
+	const note = { id: "note", name: "Rome.md", text: "Republic", relative: "Rome.md", path: "Notes/Rome.md" };
+	vi.stubGlobal("fetch", async (url: string) => {
+		if (url.endsWith("/recent")) return Response.json({ paths: [] });
+		if (url === "/api/filesystem") return Response.json({ id: "1", path: "Notes" });
+		if (url.includes("/document?")) return Response.json(note);
+		return Response.json([{ ...note, treeNodeType: "Note", hasChildren: false }]);
+	});
+	function resize(width: number) {
+		vi.stubGlobal("innerWidth", width);
+		act(() => { window.dispatchEvent(new Event("resize")); });
+	}
+	resize(1200);
+	const view = render(<App />);
+	const divider = () => screen.getByRole("separator", { name: "Explorer width" });
+	divider().focus();
+	await user.keyboard("{End}");
+	expect(divider().getAttribute("aria-valuenow")).toBe("720");
+	view.unmount();
+	resize(640);
+	render(<App />);
+	expect(divider().getAttribute("aria-valuenow")).toBe("320");
+	resize(1200);
+	expect(divider().getAttribute("aria-valuenow")).toBe("720");
+	await user.dblClick(divider());
+	expect(divider().getAttribute("aria-valuenow")).toBe("280");
+	resize(390);
+	await user.click(await screen.findByRole("treeitem", { name: note.name }));
+	expect(screen.queryByRole("complementary")).toBeNull();
+	expect(await findSource(note.text)).toBeTruthy();
 });

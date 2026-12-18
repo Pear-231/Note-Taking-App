@@ -1,4 +1,3 @@
-import { useFolderEntries } from "../../search/useFolderEntries";
 import { asyncDataLoaderFeature, hotkeysCoreFeature, selectionFeature } from "@headless-tree/core";
 import { useTree } from "@headless-tree/react";
 import { type Dispatch, Fragment, type SetStateAction, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -6,13 +5,32 @@ import { FilesApi } from "../../api/filesApi";
 import type { FolderState } from "../../api/fileSystemApi";
 import { Command } from "../../commands/Command";
 import type { CommandService } from "../../commands/CommandService";
-import { ExplorerToolbar } from "./ExplorerToolbar";
+import type { Match } from "../../search/SearchQuery";
+import { useFolderEntries } from "../../search/useFolderEntries";
 import { ContextMenu } from "../../shared/ContextMenu";
+import { FileIcon } from "../../shared/FileIcon";
 import { FileExplorerTreeNode } from "../models/fileExplorerTreeNode";
 import { FileExplorerTreeBuilder } from "../fileExplorerTreeBuilder";
+import { ExplorerToolbar } from "./ExplorerToolbar";
 import styles from "./FileExplorerTree.module.css";
 
+const indent = 14;
+
+function highlightedName(name: string, matches?: Match[]) {
+	if (!matches?.length) return name;
+	return <>
+		{matches.map(({ start, end }, index) => (
+			<Fragment key={start}>
+				{name.slice(matches[index - 1]?.end ?? 0, start)}
+				<mark>{name.slice(start, end)}</mark>
+			</Fragment>
+		))}
+		{name.slice(matches[matches.length - 1].end)}
+	</>;
+}
+
 type ExplorerProps = {
+	activeId?: string;
 	showAssets?: boolean;
 	commands?: CommandService;
 	show?: () => void;
@@ -22,33 +40,28 @@ type ExplorerProps = {
 	onOpen?: (id: string, name: string) => void;
 };
 
-export function FileExplorerTree({ revision = 0, ...props }: ExplorerProps & { revision?: number }) {
+export function FileExplorerTree({ revision = 0, filter = "", ...props }: ExplorerProps & { filter?: string; revision?: number }) {
 	const [expandedItems, setExpandedItems] = useState([FileExplorerTreeBuilder.rootNodeId]);
 
-	const [filter, setFilter] = useState("");
 	const response = useFolderEntries(filter ? props.folder?.id : undefined, revision, props.parents, undefined, props.showAssets);
 	const entries = response?.data?.entries;
 	const result = useMemo(() => entries && FileExplorerTreeBuilder.filter(entries, filter), [entries, filter]);
 	return <>
-		{props.folder && <div className={styles.filter}>
-			<input type="search" aria-label="Filter files and folders" placeholder="Filter files and folders"
-				value={filter} onChange={event => setFilter(event.target.value)}
-				onKeyDown={event => { if (event.key === "Escape") setFilter(""); }} />
-		</div>}
 		{!filter ? <Tree {...props} key={`${revision}:${props.showAssets}`} expandedItems={expandedItems} setExpandedItems={setExpandedItems} />
 			: !result ? <p role="status">{response?.error ?? "Filtering…"}</p>
-			: result.empty ? <p role="status">No matching files or folders</p>
 			: <FilteredTree {...props} key={`${response?.version}:${filter}`} parents={null} result={result} />}
 	</>;
 }
 
 function FilteredTree({ result, ...props }: ExplorerProps & { result: ReturnType<typeof FileExplorerTreeBuilder.filter> }) {
 	const [expandedItems, setExpandedItems] = useState(result.expanded);
-	return <Tree {...props} builder={result.builder} expandedItems={expandedItems} setExpandedItems={setExpandedItems} />;
+	return <Tree {...props} builder={result.builder} matches={result.matches} noMatches={result.empty} expandedItems={expandedItems} setExpandedItems={setExpandedItems} />;
 }
 
 type TreeProps = ExplorerProps & {
 	builder?: FileExplorerTreeBuilder;
+	noMatches?: boolean;
+	matches?: Map<string, Match[]>;
 	expandedItems: string[];
 	setExpandedItems: Dispatch<SetStateAction<string[]>>;
 };
@@ -68,7 +81,7 @@ function Tree(props: TreeProps) {
 	return <TreeItems {...props} onError={setError} />;
 }
 
-function TreeItems({ builder, showAssets, commands, show, folder, onOpen, onRecycle, parents, expandedItems, setExpandedItems, onError }: TreeProps & { onError: (message: string) => void }) {
+function TreeItems({ builder, activeId, matches, noMatches, showAssets, commands, show, folder, onOpen, onRecycle, parents, expandedItems, setExpandedItems, onError }: TreeProps & { onError: (message: string) => void }) {
 	const fileExplorerTreeBuilder = useMemo(() => builder ?? new FileExplorerTreeBuilder(showAssets), [builder, showAssets]);
 
 	const [focused, setFocused] = useState<string | null>(null);
@@ -115,7 +128,7 @@ function TreeItems({ builder, showAssets, commands, show, folder, onOpen, onRecy
 				}
 			},
 		},
-		indent: 14,
+		indent,
 		features: [asyncDataLoaderFeature, selectionFeature, hotkeysCoreFeature],
 	});
 
@@ -165,7 +178,7 @@ function TreeItems({ builder, showAssets, commands, show, folder, onOpen, onRecy
 	}
 
 	function startCreate(parent: string | null, isFolder: boolean) {
-		show?.();
+		if (!builder) show?.();
 		if (details.current) details.current.open = true;
 		if (parent) tree.getItemInstance(parent).expand();
 		setMessage("");
@@ -181,35 +194,38 @@ function TreeItems({ builder, showAssets, commands, show, folder, onOpen, onRecy
 	function input(parent: string | null, level: number) {
 		if (!editing || editing.parent !== parent) return null;
 		return (
-			<input autoFocus className={styles.input} style={{ marginLeft: level * 14 + 22 }}
-				onFocus={event => {
-					const extension = editing.name.lastIndexOf(".");
-					event.target.setSelectionRange(0, !editing.isFolder && extension > 0 ? extension : editing.name.length);
-				}}
-				aria-label={editing.renameId ? "Rename" : editing.isFolder ? "New folder name" : "New file name"}
-				value={editing.name} readOnly={saving}
-				onChange={event => setEditing({ ...editing, name: event.target.value })}
-				onBlur={() => { if (!saving) setEditing(null); }}
-				onKeyDown={event => {
-					event.stopPropagation();
-					if (saving || event.nativeEvent.isComposing) return;
-					if (event.key === "Escape") {
-						setEditing(null);
-						requestAnimationFrame(() => {
-							if (document.activeElement === document.body) tree.updateDomFocus();
-						});
-					}
-					if (event.key !== "Enter" || !editing.name.trim()) return;
-					setSaving(true);
-					void perform(async () => {
-						const id = editing.renameId
-							? await files.rename(editing.renameId, editing.name)
-							: await files.create(parent, editing.name, editing.isFolder);
-						if (!editing.isFolder && !editing.renameId) onOpen?.(id, editing.name.includes(".") ? editing.name : editing.name + ".md");
-						tree.setSelectedItems([id]);
-						setEditing(null);
-					}).finally(() => setSaving(false));
-				}} />
+			<div className={styles.editRow} style={{ paddingLeft: "min(" + (level * indent + 42) + "px, 55%)" }}>
+				<input autoFocus className={styles.input}
+					onFocus={event => {
+						const extension = editing.name.lastIndexOf(".");
+						event.target.setSelectionRange(0, !editing.isFolder && extension > 0 ? extension : editing.name.length);
+					}}
+					aria-label={editing.renameId ? "Rename" : editing.isFolder ? "New folder name" : "New file name"}
+					value={editing.name} readOnly={saving}
+					onChange={event => setEditing({ ...editing, name: event.target.value })}
+					onBlur={() => { if (!saving) setEditing(null); }}
+					onKeyDown={event => {
+						event.stopPropagation();
+						if (saving || event.nativeEvent.isComposing) return;
+						if (event.key === "Escape") {
+							setEditing(null);
+							requestAnimationFrame(() => {
+								if (document.activeElement === document.body) tree.updateDomFocus();
+							});
+						}
+						if (event.key !== "Enter" || !editing.name.trim()) return;
+						setSaving(true);
+						void perform(async () => {
+							const id = editing.renameId
+								? await files.rename(editing.renameId, editing.name)
+								: await files.create(parent, editing.name, editing.isFolder);
+							if (builder && !editing.renameId) show?.();
+							if (!editing.isFolder && !editing.renameId) onOpen?.(id, editing.name.includes(".") ? editing.name : editing.name + ".md");
+							tree.setSelectedItems([id]);
+							setEditing(null);
+						}).finally(() => setSaving(false));
+					}} />
+			</div>
 		);
 	}
 
@@ -266,11 +282,10 @@ function TreeItems({ builder, showAssets, commands, show, folder, onOpen, onRecy
 	function contextActions(id: string | null) {
 		const item = actions(id, true);
 		return [
-			...(item.create ? [item.file, item.folder, item.add] : []),
-			...(id ? [item.cut] : []),
-			...(item.create ? [item.paste] : []),
-			...(id ? [item.rename, item.remove, item.reveal] : []),
-			item.copy, item.relative,
+			item.create ? [item.file, item.folder, item.add] : [],
+			[...(id ? [item.cut] : []), ...(item.create ? [item.paste] : [])],
+			id ? [item.rename, item.remove] : [],
+			[...(id ? [item.reveal] : []), item.copy, item.relative],
 		];
 	}
 
@@ -285,6 +300,21 @@ function TreeItems({ builder, showAssets, commands, show, folder, onOpen, onRecy
 		current.file, current.folder, current.add, current.cut, current.paste, current.rename, current.remove, collapse,
 	], "[role=treeitem]"));
 
+	useLayoutEffect(() => {
+		const panel = details.current?.closest("aside") ?? details.current?.parentElement;
+		if (!panel) return;
+		function openMenu(event: MouseEvent) {
+			if (!(event.target instanceof Element) || event.target.closest("input, textarea, [role=menu]")) return;
+			event.preventDefault();
+			const id = event.target.closest<HTMLElement>("[data-id]")?.dataset.id ?? null;
+			tree.setSelectedItems(id ? [id] : []);
+			if (id) tree.getItemInstance(id).setFocused();
+			setMenu({ x: event.clientX, y: event.clientY, id });
+		}
+		panel.addEventListener("contextmenu", openMenu);
+		return () => panel.removeEventListener("contextmenu", openMenu);
+	}, [tree]);
+
 	const rows = (
 		<div
 			{...tree.getContainerProps()}
@@ -295,25 +325,25 @@ function TreeItems({ builder, showAssets, commands, show, folder, onOpen, onRecy
 					{editing?.renameId !== item.getId() && (
 						<button
 							{...item.getProps()}
+							aria-label={item.getItemName()}
+							aria-current={activeId === item.getId() ? "page" : undefined}
 							data-asset={item.getItemData()?.isAsset}
 							data-cut={cutId === item.getId()}
 							data-id={item.getId()}
 							className={styles.treeButton}
 							title={item.getItemName()}>
-							<span className={styles.guides} style={{ width: item.getItemMeta().level * 14 }} />
+							<span className={styles.guides} style={{ width: item.getItemMeta().level * indent }} />
 							<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor">
 								{item.isFolder() && <path d={item.isExpanded() ? "M4 6l4 4 4-4" : "M6 4l4 4-4 4"} strokeWidth="1.4" />}
 							</svg>
-							<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
-								{item.isFolder() ? (
+							{item.isFolder() ? (
+								<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
 									<path fill="var(--folder)" d={item.isExpanded()
 										? "M1 3h5l2 2h6v1H3l-2 7z M4 7h12l-2 6H2z"
 										: "M1 3h5l2 2h7v8H1z"} />
-								) : (
-									<path fill="none" stroke="currentColor" d="M3.5 1.5h6l3 3v10h-9z M9.5 1.5v3h3 M5.5 8h5 M5.5 10.5h4" />
-								)}
-							</svg>
-							<span className={styles.name}>{item.getItemName()}</span>
+								</svg>
+							) : <FileIcon name={item.getItemName()} />}
+							<span className={styles.name}>{highlightedName(item.getItemName(), matches?.get(item.getId()))}</span>
 						</button>
 					)}
 					{input(item.getId(), item.getItemMeta().level + (editing?.renameId ? 0 : 1))}
@@ -326,13 +356,6 @@ function TreeItems({ builder, showAssets, commands, show, folder, onOpen, onRecy
 	return (
 		<div className={styles.root} onKeyDown={event => {
 			if (event.key === "Escape" && !editing && !menu) setCutId(null);
-		}} onContextMenu={event => {
-			if (event.target instanceof HTMLInputElement) return;
-			event.preventDefault();
-			const id = (event.target as HTMLElement).closest<HTMLElement>("[data-id]")?.dataset.id ?? null;
-			tree.setSelectedItems(id ? [id] : []);
-			if (id) tree.getItemInstance(id).setFocused();
-			setMenu({ x: event.clientX, y: event.clientY, id });
 		}}>
 			<ExplorerToolbar file={current.file} folder={current.folder} collapse={collapse} />
 			{adding && <p role="status">Adding files…</p>}
@@ -341,7 +364,13 @@ function TreeItems({ builder, showAssets, commands, show, folder, onOpen, onRecy
 				<button onClick={() => setMessage("")}>Dismiss</button>
 			</div>}
 			<details ref={details} open>
-				<summary title={folder.path}>{folder.path.split(/[\\/]/).filter(Boolean).pop()}</summary>
+				<summary title={folder.path}>
+					<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor">
+						<path d="M6 4l4 4-4 4" strokeWidth="1.4" />
+					</svg>
+					<span>{folder.path.split(/[\\/]/).filter(Boolean).pop()}</span>
+				</summary>
+				{noMatches && !editing && <p role="status">No matching files or folders</p>}
 				{rows}
 			</details>
 			{menu && <ContextMenu {...menu} close={() => setMenu(null)} actions={contextActions(menu.id)} />}

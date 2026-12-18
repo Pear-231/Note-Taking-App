@@ -24,22 +24,31 @@
 	display: flex;
 	background: var(--border);
 	overflow-x: auto;
+	overflow-y: hidden;
+	overscroll-behavior-x: contain;
 	scrollbar-width: thin;
 	flex: none;
 }
 
 .tab {
 	display: flex;
+	flex: none;
+	max-width: min(280px, 100%);
 	align-items: center;
-	height: 34px;
+	height: var(--header-height);
 	border-right: 1px solid var(--panel);
 	color: var(--muted);
 	padding-right: 6px;
 }
 
+.tab[data-active="false"]:hover {
+	background: var(--hover);
+	color: var(--active);
+}
+
 .tab[data-active="true"] {
 	background: var(--editor);
-	color: var(--text);
+	color: var(--active);
 	box-shadow: inset 0 1px var(--focus);
 }
 
@@ -49,25 +58,69 @@
 	white-space: nowrap;
 }
 
-.tab button:first-child {
+.tab button[role="tab"] {
+	display: flex;
+	min-width: 0;
+	padding: 0 6px 0 10px;
+	align-items: center;
 	height: 100%;
 }
 
-.tab span {
-	color: #72b7e9;
+.tab button[role="tab"]:hover {
+	background: transparent;
+	color: inherit;
+}
+
+.tab [role="tab"] svg {
 	margin-right: 7px;
-	font-weight: 600;
-	font-size: 11px;
 }
 
-.tab button:last-child {
-	font-size: 17px;
-	padding: 0;
+.filename, .parent {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.parent {
+	max-width: 45%;
+	margin-left: 7px;
+	color: var(--muted);
+	font-size: 12px;
+	direction: rtl;
+	text-align: left;
+}
+
+.tab .close {
+	display: grid;
+	place-items: center;
+	flex: none;
 	width: 20px;
-	line-height: 20px;
+	height: 20px;
+	padding: 0;
 }
 
-.tab button:last-child:hover {
+.close svg, .dirty {
+	grid-area: 1 / 1;
+}
+
+.dirty {
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	background: var(--text);
+}
+
+.close:hover .dirty, .close:focus-visible .dirty,
+.close:not(:hover, :focus-visible) .dirty + svg {
+	opacity: 0;
+}
+
+@media (hover: hover) {
+	.tab[data-active="false"]:not(:hover, :focus-within) .close svg {
+		opacity: 0;
+	}
+}
+
+.tab .close:enabled:hover {
 	background: var(--selected);
 }
 
@@ -86,8 +139,9 @@
 	background: transparent;
 	border: 0;
 	color: var(--text);
-	font: 600 21px/1.4 "Segoe UI", sans-serif;
-	margin: 18px 22px 0;
+	font: 600 21px/1.4 var(--ui-font);
+	width: min(900px, calc(100% - 44px));
+	margin: 16px auto 0;
 	padding: 0;
 	min-width: 0;
 }
@@ -95,11 +149,6 @@
 .noteTitle::placeholder {
 	color: var(--muted);
 	font-weight: 400;
-}
-
-.tab .dirty {
-	margin: 0 0 0 8px;
-	color: var(--text);
 }
 
 .notice {
@@ -148,7 +197,7 @@
 
 .dialog button:first-child {
 	background: var(--accent);
-	color: white;
+	color: var(--active);
 }
 
 .recovery {
@@ -167,4 +216,100 @@
 
 .recovery button {
 	color: var(--text);
+}
+
+.header {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 0 10px 0 16px;
+	min-height: 24px;
+	font-size: 12px;
+	color: var(--muted);
+}
+
+.breadcrumbs {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.header select {
+	width: 146px;
+	border: none;
+	background: var(--editor);
+	text-align: right;
+	color: var(--text);
+	padding: 2px;
+}
+
+.source[data-writing="true"] :global(.cm-content) {
+	max-width: 944px;
+	min-width: 0;
+	margin: 0 auto;
+}
+
+.preview {
+	flex: 1;
+	overflow: auto;
+	padding: 0 22px 64px;
+	overflow-wrap: anywhere;
+}
+
+.preview > div {
+	max-width: 900px;
+	margin: auto;
+	font: var(--writing-font);
+}
+
+.preview p {
+	padding: 0;
+	margin: 0 0 1em;
+}
+
+.preview :is(h1, h2, h3, h4) {
+	line-height: 1.3;
+	margin: 1.3em 0 .5em;
+}
+
+.preview :is(h1, h2) {
+	border-bottom: 1px solid var(--border);
+	padding-bottom: .3em;
+}
+
+.preview img { max-width: 100%; }
+.preview a { color: var(--link); }
+.preview pre, .preview code {
+	font: 14px/1.5 var(--code-font);
+	background: var(--border);
+	border-radius: var(--radius);
+	padding: 1px 4px;
+}
+
+.preview pre { padding: 16px; overflow: auto; }
+.preview pre code { padding: 0; }
+.preview blockquote { border-left: 3px solid var(--focus); padding-left: 14px; margin-left: 0; }
+.preview table { border-collapse: collapse; }
+.preview :is(th, td) { border: 1px solid var(--selected); padding: 4px 10px; }
+
+.status {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 16px;
+	height: var(--row);
+	padding: 0 12px;
+	border-top: 1px solid var(--border);
+	background: var(--panel);
+	color: var(--text);
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.status span {
+	overflow: hidden;
+	text-overflow: ellipsis;
 }

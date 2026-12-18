@@ -10,13 +10,13 @@
 	align-items: center;
 	gap: 6px;
 	padding: 0 9px;
-	min-height: 35px;
+	min-height: var(--header-height);
 	border-bottom: 1px solid var(--border);
 	user-select: none;
 	position: relative;
 }
 
-@media (min-width: 600px) {
+@media (min-width: 840px) {
 	.bar .title {
 		position: absolute;
 		left: 50%;
@@ -26,6 +26,8 @@
 }
 
 .title {
+	min-width: 0;
+	pointer-events: none;
 	margin: auto;
 	color: var(--muted);
 	font-size: 12px;
@@ -35,6 +37,8 @@
 }
 
 .workspace {
+	isolation: isolate;
+	position: relative;
 	display: flex;
 	flex: 1;
 	min-height: 0;
@@ -60,35 +64,9 @@
 
 .empty button:first-of-type {
 	background: var(--accent);
-	color: white;
+	color: var(--active);
 }
 
 .empty button:first-of-type:hover {
 	background: #026ec1;
-}
-
-.activity {
-	display: flex;
-	flex-direction: column;
-	border-right: 1px solid var(--border);
-}
-
-.activity button {
-	display: grid;
-	place-items: center;
-	width: 44px;
-	height: 46px;
-	border: 0;
-	border-left: 2px solid transparent;
-	border-radius: 0;
-	background: transparent;
-	color: var(--muted);
-}
-
-.activity button:hover, .activity button[aria-pressed=true] {
-	color: var(--text);
-}
-
-.activity button[aria-pressed=true] {
-	border-left-color: var(--focus);
 }

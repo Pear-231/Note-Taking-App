@@ -1,9 +1,10 @@
 import { FilesApi, type DocumentData } from "../api/filesApi";
 import { MarkdownSource } from "./MarkdownSource";
 
+export type EditorMode = "Text Editor" | "Markdown Editor" | "Markdown Preview";
 export type Field = "title" | "body";
 type Selection = { field: Field; start: number; end: number };
-type Snapshot = Selection & { title: string | null; body: string };
+type Snapshot = Selection & { source: MarkdownSource; raw: boolean; title: string | null; body: string };
 
 export class TextDocument {
 	private request = 0;
@@ -12,11 +13,10 @@ export class TextDocument {
 	public inserting = false;
 
 	public get canInsertImage() {
-		return this.loaded && this.markdown && !this.inserting;
+		return this.loaded && this.markdown && this.editor !== "Markdown Preview" && !this.inserting;
 	}
 	private revision = "";
-	private savedTitle: string | null = null;
-	private savedBody = "";
+	private mode: EditorMode = "Markdown Editor";
 	public saving = false;
 	public saveError = "";
 	public copyFailed = false;
@@ -50,12 +50,33 @@ export class TextDocument {
 		return /\.(md|txt)$/i.test(name);
 	}
 
+	public get isMarkdown() { return this.markdown; }
+	public get editor() { return this.markdown ? this.mode : "Text Editor"; }
+	public get raw() { return this.markdown && this.editor === "Text Editor"; }
+	public get editorText() { return this.raw ? this.text.replace(/\r\n?/g, "\n") : this.body; }
+	public get editorTitle() { return this.raw ? null : this.title; }
+
+	public setEditor(mode: EditorMode) {
+		if (this.mode === mode) return;
+		const raw = this.raw;
+		this.mode = mode;
+		this.typing = undefined;
+		if (raw !== this.raw) this.translateSelection();
+	}
+
+	private translateSelection() {
+		const header = this.text.replace(/\r\n?/g, "\n").length - this.body.length;
+		const offset = this.raw ? header : -header;
+		this.select({ field: "body", start: Math.max(0, this.selectionStart + offset),
+			end: Math.max(0, this.selectionEnd + offset) });
+	}
+
 	public get text() {
 		return this.source.compose(this.title, this.body);
 	}
 
 	public get dirty() {
-		return this.title !== this.savedTitle || this.body !== this.savedBody;
+		return this.text !== this.original;
 	}
 
 	public get canUndo() { return this.past.length > 0; }
@@ -82,11 +103,12 @@ export class TextDocument {
 	private snapshot(field: Field): Snapshot {
 		const start = field === "body" ? this.selectionStart : this.titleStart;
 		const end = field === "body" ? this.selectionEnd : this.titleEnd;
-		return { title: this.title, body: this.body, field, start, end };
+		return { source: this.source, raw: this.raw, title: this.title, body: this.body, field, start, end };
 	}
 
 	public edit(field: Field, value: string, start: number, end: number, typing = false) {
-		if (!this.loaded || this[field] === null || this[field] === value) return;
+		const previous = field === "title" ? this.editorTitle : this.editorText;
+		if (!this.loaded || previous === null || previous === value) return;
 		const before = this.snapshot(field);
 		const time = Date.now();
 		if (!typing || this.typing?.field !== field || this.typing.position !== before.start ||
@@ -96,7 +118,11 @@ export class TextDocument {
 		}
 		this.typing = typing ? { field, position: end, time } : undefined;
 		this.future.length = 0;
-		this[field] = value;
+		if (this.raw) {
+			this.source = this.source.reparse(value);
+			this.title = this.source.title;
+			this.body = this.source.body;
+		} else this[field] = value;
 		this.select({ field, start, end });
 	}
 
@@ -107,10 +133,12 @@ export class TextDocument {
 		const state = from.pop();
 		if (!state) return;
 		this.typing = undefined;
-		to.push(this.snapshot(state.field));
+		to.push(this.snapshot(this.raw ? "body" : state.field));
+		this.source = state.source;
 		this.title = state.title;
 		this.body = state.body;
 		this.select(state);
+		if (this.raw !== state.raw) this.translateSelection();
 	}
 
 	public get content() {
@@ -120,7 +148,6 @@ export class TextDocument {
 	public async save(files: FilesApi, revision = this.revision) {
 		if (!this.loaded || this.saving) return false;
 		const content = this.content;
-		const { title, body } = this;
 		this.saving = true;
 		this.typing = undefined;
 		this.saveError = "";
@@ -139,8 +166,6 @@ export class TextDocument {
 			this.error = "";
 			this.revision = result.revision;
 			this.original = content.text;
-			this.savedTitle = title;
-			this.savedBody = body;
 			return true;
 		} catch (error) {
 			this.saveError = error instanceof Error ? error.message : "Could not save this file.";
@@ -187,8 +212,8 @@ export class TextDocument {
 		this.markdown = markdown;
 		this.original = data.text;
 		this.source = new MarkdownSource(data.text, markdown);
-		this.savedTitle = this.title = this.source.title;
-		this.savedBody = this.body = this.source.body;
+		this.title = this.source.title;
+		this.body = this.source.body;
 		this.past.length = this.future.length = 0;
 		this.typing = undefined;
 	}

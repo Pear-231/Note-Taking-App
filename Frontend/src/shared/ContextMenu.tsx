@@ -1,5 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import type { Command } from "../commands/Command";
+import { MenuItems } from "./MenuItems";
+import { enabledItems, moveFocus } from "./menuNavigation";
 import styles from "./ContextMenu.module.css";
 
 type Props = {
@@ -7,33 +10,44 @@ type Props = {
 	x: number;
 	y: number;
 	close: () => void;
-	actions: Command[];
+	actions: Command[][];
 };
 
 export function ContextMenu({ label = "Explorer actions", x, y, close, actions }: Props) {
 	const menu = useRef<HTMLDivElement>(null);
+	const previous = useRef<Element | null>(null);
+
 	useLayoutEffect(() => {
 		const element = menu.current!;
-		element.style.left = Math.max(0, Math.min(x, window.innerWidth - element.offsetWidth)) + "px";
-		element.style.top = Math.max(0, Math.min(y, window.innerHeight - element.offsetHeight)) + "px";
-		element.querySelector<HTMLButtonElement>("button:enabled")?.focus();
+		const position = () => {
+			element.style.left = Math.max(4, Math.min(x, window.innerWidth - element.offsetWidth - 4)) + "px";
+			element.style.top = Math.max(4, Math.min(y, window.innerHeight - element.offsetHeight - 4)) + "px";
+		};
+		position();
+		window.addEventListener("resize", position);
+		if (!element.contains(document.activeElement)) previous.current = document.activeElement;
+		(enabledItems(element)[0] ?? element).focus();
+		return () => window.removeEventListener("resize", position);
 	}, [x, y]);
 
-	return (
-		<div ref={menu} className={styles.menu} role="menu" aria-label={label}
+	return createPortal(
+		<div ref={menu} className={styles.menu} role="menu" aria-label={label} tabIndex={-1}
+			onContextMenu={event => event.preventDefault()}
+			onMouseDown={event => { if (!(event.target as Element).closest("button:enabled")) event.preventDefault(); }}
 			onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) close(); }}
 			onKeyDown={event => {
-				if (event.key === "Escape") close();
-				if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+				if (event.key === "Escape") {
+					event.preventDefault();
+					close();
+					if (previous.current instanceof HTMLElement) previous.current.focus({ preventScroll: true });
+					return;
+				}
+				if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
 				event.preventDefault();
-				const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled"));
-				const index = items.indexOf(event.target as HTMLButtonElement);
-				items[(index + items.length + (event.key === "ArrowDown" ? 1 : -1)) % items.length]?.focus();
+				moveFocus(enabledItems(event.currentTarget), document.activeElement, event.key);
 			}}>
-			{actions.map(action => (
-				<button key={action.label} role="menuitem" disabled={action.disabled}
-					onClick={() => { close(); action.run(); }}>{action.label}</button>
-			))}
-		</div>
+			<MenuItems groups={actions} close={close} />
+		</div>,
+		document.body,
 	);
 }

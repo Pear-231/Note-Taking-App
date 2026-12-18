@@ -1,0 +1,57 @@
+.menu {
+	width: max-content;
+	min-width: min(232px, 90vw);
+	max-width: min(360px, 90vw);
+	overflow: auto;
+	padding: 4px;
+	border: 1px solid var(--menu-border);
+	border-radius: 5px;
+	background: var(--menu);
+	box-shadow: var(--menu-shadow);
+}
+
+.menu button {
+	background: transparent;
+	border: 0;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 24px;
+	width: 100%;
+	text-align: left;
+	padding: 3px 16px;
+	min-height: 25px;
+}
+
+.menu button span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.menu button:hover:enabled, .menu button:focus-visible {
+	background: var(--accent);
+	color: var(--active);
+}
+
+.menu [role="separator"] {
+	border-top: 1px solid var(--menu-border);
+	margin: 4px 6px;
+}
+
+.heading {
+	padding: 2px 16px;
+	color: var(--muted);
+	font-size: 12px;
+}
+
+.menu kbd {
+	flex: none;
+	font: inherit;
+	opacity: .85;
+}
+
+.menu button:disabled {
+	color: var(--text);
+	opacity: .5;
+}

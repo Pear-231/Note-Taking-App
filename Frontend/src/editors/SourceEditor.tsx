@@ -1,9 +1,10 @@
-import { Find } from "../search/Find";
-import type { EditorManager } from "./EditorManager";
-import { SourceBody } from "./SourceBody";
 import { type ChangeEvent, useLayoutEffect, useRef, useState } from "react";
 import { Command } from "../commands/Command";
 import type { CommandService } from "../commands/CommandService";
+import { Find } from "../search/Find";
+import type { EditorManager } from "./EditorManager";
+import { EditorStatus } from "./EditorStatus";
+import { SourceBody } from "./SourceBody";
 import type { Field, TextDocument } from "./TextDocument";
 import styles from "./EditorArea.module.css";
 
@@ -21,6 +22,7 @@ export function SourceEditor({ document, manager, commands, changed, run }: Prop
 	const title = useRef<HTMLInputElement>(null);
 	const host = useRef<HTMLDivElement>(null);
 	const body = useRef<SourceBody>(null);
+	const [position, setPosition] = useState("Ln 1, Col 1");
 	const [selection, setSelection] = useState("");
 	const [focused, setFocused] = useState(false);
 	const restore = useRef(false);
@@ -29,6 +31,7 @@ export function SourceEditor({ document, manager, commands, changed, run }: Prop
 		const start = element.selectionStart ?? 0;
 		const end = element.selectionEnd ?? start;
 		document.select({ field, start, end });
+		if (field === "title") setPosition("Title");
 		setSelection(element.value.slice(start, end));
 	}
 
@@ -36,7 +39,7 @@ export function SourceEditor({ document, manager, commands, changed, run }: Prop
 		if (redo ? !document.canRedo : !document.canUndo) return;
 		if (redo) document.redo();
 		else document.undo();
-		setSelection(document.field === "body" ? document.body.slice(document.selectionStart, document.selectionEnd)
+		setSelection(document.field === "body" ? document.editorText.slice(document.selectionStart, document.selectionEnd)
 			: document.title?.slice(document.titleStart, document.titleEnd) ?? "");
 		restore.current = true;
 		changed();
@@ -45,8 +48,8 @@ export function SourceEditor({ document, manager, commands, changed, run }: Prop
 	useLayoutEffect(() => {
 		const source = body.current;
 		source?.view.contentDOM.setAttribute("aria-label", document.name);
-		if (source && source.value !== document.body) {
-			source.setSelectionRange(document.selectionStart, document.selectionEnd, document.body);
+		if (source && source.value !== document.editorText) {
+			source.setSelectionRange(document.selectionStart, document.selectionEnd, document.editorText);
 		}
 		if (!restore.current) return;
 		restore.current = false;
@@ -143,7 +146,7 @@ export function SourceEditor({ document, manager, commands, changed, run }: Prop
 	}, []);
 
 	useLayoutEffect(() => {
-		const source = new SourceBody(host.current!, document, manager, () => manager.edited(document), setSelection, run);
+		const source = new SourceBody(host.current!, document, manager, () => manager.edited(document), setSelection, setPosition, run);
 		body.current = source;
 		title.current?.setSelectionRange(document.titleStart, document.titleEnd);
 		return () => {
@@ -201,9 +204,10 @@ export function SourceEditor({ document, manager, commands, changed, run }: Prop
 	return (
 		<>
 			<Find note={document} body={body} title={title} commands={commands} />
-			{document.title !== null && <input ref={title} className={styles.noteTitle}
-				aria-label="Note title" placeholder="Title" value={document.title} {...control("title")} />}
-			<div ref={host} className={styles.source} onKeyDownCapture={control("body").onKeyDownCapture} />
+			{document.editorTitle !== null && <input ref={title} className={styles.noteTitle}
+				aria-label="Note title" placeholder="Title" value={document.editorTitle} {...control("title")} />}
+			<div ref={host} className={styles.source} data-writing={document.editor === "Markdown Editor"} onKeyDownCapture={control("body").onKeyDownCapture} />
+			<EditorStatus note={document} position={position} />
 		</>
 	);
 }

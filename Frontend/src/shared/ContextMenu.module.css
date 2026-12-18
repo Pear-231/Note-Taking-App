@@ -1,25 +1,6 @@
 .menu {
+	composes: menu from "./Menu.module.css";
 	position: fixed;
 	z-index: 6;
-	background: var(--menu);
-	border: 1px solid #454545;
-	box-shadow: 0 4px 12px #0007;
-	padding: 4px;
-	border-radius: 5px;
-	width: 200px;
-	max-height: 100vh;
-	overflow: auto;
-}
-
-.menu button {
-	display: block;
-	text-align: left;
-	border: none;
-	width: 100%;
-	padding: 4px 16px;
-}
-
-.menu button:focus-visible, .menu button:hover:enabled {
-	background: var(--accent);
-	color: white;
+	max-height: calc(100vh - 8px);
 }

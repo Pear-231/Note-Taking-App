@@ -19,8 +19,8 @@ export function Find({ note, commands, body, title }: Props) {
 	const [open, setOpen] = useState(false);
 	const [options, setOptions] = useState(defaults);
 	const [index, setIndex] = useState(0);
-	const text = note.body;
-	const heading = note.title;
+	const text = note.editorText;
+	const heading = note.editorTitle;
 	const matches = useMemo(() => open ? new SearchQuery(options).inDocument({ title: heading, body: text }) : [],
 		[options, open, text, heading]);
 	const current = Math.min(index, Math.max(0, matches.length - 1));

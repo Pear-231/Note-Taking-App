@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Command } from "../commands/Command";
 import type { CommandService } from "../commands/CommandService";
 import { ContextMenu } from "../shared/ContextMenu";
+import { FileIcon } from "../shared/FileIcon";
+import { EditorHeader } from "./EditorHeader";
 import type { EditorManager } from "./EditorManager";
+import { EditorStatus } from "./EditorStatus";
+import { MarkdownPreview } from "./MarkdownPreview";
 import { SaveChangesDialog } from "./SaveChangesDialog";
 import { SourceEditor } from "./SourceEditor";
 import type { TextDocument } from "./TextDocument";
@@ -16,7 +20,7 @@ export function EditorArea({ manager, commands }: { manager: EditorManager; comm
 	const target = menu?.tab;
 	const tabs = manager.documents;
 	function close(tab: TextDocument, label = "Close Tab") {
-		return new Command(label, () => manager.close(tab), !tabs.includes(tab), "Alt+W");
+		return new Command(label, () => manager.close(tab), !tabs.includes(tab), tab === active ? "Alt+W" : undefined);
 	}
 
 	const closeAll = new Command("Close All", () => manager.close(...tabs), !tabs.length);
@@ -30,13 +34,17 @@ export function EditorArea({ manager, commands }: { manager: EditorManager; comm
 	function contextActions(tab: TextDocument) {
 		const right = tabs.slice(tabs.indexOf(tab) + 1);
 		return [
-			close(tab, "Close"),
-			new Command("Close Others", () => manager.close(...tabs.filter(other => other !== tab)), tabs.length === 1),
-			new Command("Close to the Right", () => manager.close(...right), !right.length),
-			closeAll,
-			new Command("Copy Path", () => run(() => navigator.clipboard.writeText(tab.path)), !tab.path),
-			new Command("Copy Relative Path", () => run(() => navigator.clipboard.writeText(tab.relative)), !tab.relative),
-			new Command("Reveal in File Explorer", () => run(() => manager.reveal(tab)), !!tab.error),
+			[
+				close(tab, "Close"),
+				new Command("Close Others", () => manager.close(...tabs.filter(other => other !== tab)), tabs.length === 1),
+				new Command("Close to the Right", () => manager.close(...right), !right.length),
+				closeAll,
+			],
+			[
+				new Command("Copy Path", () => run(() => navigator.clipboard.writeText(tab.path)), !tab.path),
+				new Command("Copy Relative Path", () => run(() => navigator.clipboard.writeText(tab.relative)), !tab.relative),
+				new Command("Reveal in File Explorer", () => run(() => manager.reveal(tab)), !!tab.error),
+			],
 		];
 	}
 
@@ -48,9 +56,39 @@ export function EditorArea({ manager, commands }: { manager: EditorManager; comm
 		}
 	}, []);
 	const strip = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		strip.current?.querySelector("[aria-selected=true]")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-	}, [active]);
+	useLayoutEffect(() => {
+		const row = strip.current;
+		const selected = row?.querySelector<HTMLElement>("[data-active=true]");
+		if (!row || !selected) return;
+
+		function reveal() {
+			selected?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+		}
+
+		function scroll(event: WheelEvent) {
+			if (event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY || !row) return;
+			if (row.scrollWidth <= row.clientWidth) return;
+			event.preventDefault();
+			row.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 22 : 1);
+		}
+
+		reveal();
+		const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(reveal);
+		observer?.observe(row);
+		observer?.observe(selected);
+		row.addEventListener("wheel", scroll, { passive: false });
+		return () => {
+			observer?.disconnect();
+			row.removeEventListener("wheel", scroll);
+		};
+	}, [active, tabs.length]);
+
+	const names = new Set<string>();
+	const duplicates = new Set<string>();
+	for (const tab of tabs) {
+		if (names.has(tab.name)) duplicates.add(tab.name);
+		names.add(tab.name);
+	}
 
 	if (!active) return (
 		<section className={styles.empty} aria-label="Editor">
@@ -74,7 +112,8 @@ export function EditorArea({ manager, commands }: { manager: EditorManager; comm
 						onAuxClick={event => {
 							if (event.button === 1) close(tab).run();
 						}}>
-						<button role="tab" aria-selected={active === tab} title={tab.path || tab.name}
+						<button role="tab" aria-selected={active === tab} aria-description={tab.dirty ? "Unsaved changes" : undefined}
+							title={tab.path || tab.name}
 							tabIndex={active === tab ? 0 : -1}
 							onKeyDown={event => {
 								const tabs = manager.documents;
@@ -97,11 +136,17 @@ export function EditorArea({ manager, commands }: { manager: EditorManager; comm
 								strip.current?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next].focus();
 							}}
 							onClick={() => manager.activate(tab)}>
-							<span aria-hidden="true">{tab.name.toLowerCase().endsWith(".md") ? "M↓" : "≡"}</span>
-							{tab.name}
-							{tab.dirty && <span aria-label="Unsaved changes" className={styles.dirty}>●</span>}
+							<FileIcon name={tab.name} />
+							<span className={styles.filename}>{tab.name}</span>
+							{duplicates.has(tab.name) && tab.relative &&
+								<span className={styles.parent}>{tab.relative.split(/[\\/]/).slice(0, -1).join("/") || "."}</span>}
 						</button>
-						<button aria-label={`Close ${tab.name}`} title="Close" onClick={close(tab).run}>×</button>
+						<button className={styles.close} aria-label={`Close ${tab.name}`} title="Close" onClick={close(tab).run}>
+							{tab.dirty && <span aria-label="Unsaved changes" className={styles.dirty} />}
+							<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" stroke="currentColor">
+								<path d="M4 4l8 8m0-8-8 8" />
+							</svg>
+						</button>
 					</div>
 				))}
 			</div>
@@ -117,8 +162,16 @@ export function EditorArea({ manager, commands }: { manager: EditorManager; comm
 				<button disabled={active.saving} onClick={() => manager.reload(active, true)}>Reload from Disk</button>
 				<button disabled={active.saving} onClick={() => manager.saveAs(active)}>Save As</button>
 			</div>}
-			{active.loaded && <SourceEditor manager={manager} key={active.id} changed={() => manager.edited(active)} document={active} commands={commands}
-				run={run} />}
+			{active.loaded && <>
+				<EditorHeader note={active} manager={manager} />
+				{active.editor === "Markdown Preview"
+					? <>
+						<MarkdownPreview key={active.id} note={active} manager={manager} />
+						<EditorStatus note={active} />
+					</>
+					: <SourceEditor manager={manager} key={active.id + active.editor} changed={() => manager.edited(active)}
+						document={active} commands={commands} run={run} />}
+			</>}
 			{active.saveError && <div className={styles.recovery} role="alert">
 				<span>Could not save {active.name}. {active.saveError}</span>
 				<button disabled={active.saving} onClick={() => active.copyFailed

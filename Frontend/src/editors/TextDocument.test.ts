@@ -114,3 +114,23 @@ it("preserves newer edits and failed reads when explicitly reloading a conflict"
 	expect(doc.dirty).toBe(false);
 	expect(doc.canUndo).toBe(false);
 });
+
+it("shares history between raw and formatted edits without rewriting other metadata", () => {
+	const note = new TextDocument("one", "Note.md");
+	const text = "---\r\ntitle: Rome\r\nother: keep\r\n---\r\nLine\r\n";
+	note.apply({ id: "one", name: "Note.md", relative: "Note.md", path: "Notes/Note.md", text });
+	note.setEditor("Text Editor");
+	expect(note.dirty).toBe(false);
+	note.edit("body", note.editorText.replace("Rome", "Paris"), 14, 14);
+	note.setEditor("Markdown Editor");
+	expect(note.title).toBe("Paris");
+	note.edit("body", "Draft", 5, 5);
+	note.undo();
+	expect(note.text).toBe(text.replace("Rome", "Paris"));
+	note.undo();
+	expect(note.text).toBe(text);
+	expect(note.dirty).toBe(false);
+	note.redo();
+	expect(note.title).toBe("Paris");
+	expect(note.dirty).toBe(true);
+});

@@ -7,14 +7,14 @@
 
 .find {
 	position: absolute;
-	top: 35px;
+	top: var(--header-height);
 	right: 12px;
 	z-index: 3;
 	width: min(420px, 95%);
 	padding: 6px;
 	background: var(--editor);
 	border: 1px solid var(--border);
-	box-shadow: 0 4px 12px #0006;
+	box-shadow: var(--menu-shadow);
 }
 
 .find span {
@@ -48,11 +48,11 @@
 }
 
 .results {
-	padding: 0 6px;
+	display: contents;
 }
 
 .results section {
-	margin-bottom: 6px;
+	margin: 0 6px 6px;
 }
 
 .results section button {
@@ -83,5 +83,61 @@
 
 .results mark {
 	color: var(--text);
-	background: #80662388;
+	background: var(--match);
+}
+
+.explorer {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	box-shadow: 0 0 0 5px var(--panel);
+	margin-inline: 2px;
+	display: flex;
+	align-items: center;
+	background: var(--input);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	margin-bottom: 6px;
+}
+
+.explorer:focus-within {
+	border-color: var(--focus);
+}
+
+.explorer input {
+	padding: 3px 6px;
+	border: none;
+	background: transparent;
+	outline: none;
+}
+
+.explorer .clear {
+	display: grid;
+	place-items: center;
+	background: transparent;
+	border: 0;
+	padding: 2px;
+}
+
+.explorer .clear:hover {
+	background: var(--selected);
+}
+
+.scope {
+	position: relative;
+	padding: 0 5px;
+	color: var(--muted);
+}
+
+.scope select {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.scope:focus-within {
+	color: var(--active);
+	background: var(--hover);
 }

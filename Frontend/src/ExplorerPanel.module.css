@@ -1,7 +1,16 @@
 .panel {
 	position: relative;
-	max-width: 85vw;
+	flex: none;
+	max-width: 100%;
+	background: var(--panel);
 	border-right: 1px solid var(--border);
+}
+
+.panel[data-overlay="true"] {
+	position: absolute;
+	inset: 0 auto 0 0;
+	z-index: 3;
+	box-shadow: 6px 0 16px #0006;
 }
 
 .panel h2 {
@@ -9,14 +18,15 @@
 	padding: 0 16px;
 	font-size: 11px;
 	font-weight: 500;
-	line-height: 35px;
+	line-height: var(--header-height);
 	text-transform: uppercase;
 	user-select: none;
 }
 
 .contents {
-	height: calc(100% - 35px);
+	height: calc(100% - var(--header-height));
 	overflow: auto;
+	scroll-padding-top: var(--header-height);
 	padding: 0 5px;
 }
 
@@ -38,13 +48,14 @@
 
 .divider {
 	position: absolute;
-	inset: 0 -3px 0 auto;
-	width: 5px;
+	inset: 0 -4px 0 auto;
+	width: 7px;
+	user-select: none;
 	cursor: col-resize;
 	touch-action: none;
-	z-index: 1;
+	z-index: 2;
 }
 
 .divider:hover, .divider:focus-visible, .divider:active {
-	background: var(--focus);
+	background: linear-gradient(to right, transparent 2px, var(--focus) 2px 5px, transparent 5px);
 }

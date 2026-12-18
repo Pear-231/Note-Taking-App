@@ -123,3 +123,68 @@ it("previews local images only and lets the writer repair an outdated folder nam
 	await user.click(screen.getByRole("button", { name: "Use Rome.assets/test.gif" }));
 	expect(screen.getByRole("img").getAttribute("src")).toContain("relative=Rome.assets%2Ftest.gif");
 });
+
+it("previews the unsaved draft without loading remote images and keeps the view per tab", async () => {
+	const user = setup();
+	appendText(await findSource("Second"), "\n\n**Draft**\n\n![Remote](https://example.com/image.png)");
+	const mode = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Editor mode" });
+	await user.selectOptions(mode(), "Markdown Preview");
+	const preview = await screen.findByRole("article");
+	expect(preview.querySelector("strong")?.textContent).toBe("Draft");
+	expect(preview.querySelector("img")).toBeNull();
+	await user.click(screen.getByTitle("Notes/First/Rome.md"));
+	expect(mode().value).toBe("Markdown Editor");
+	await user.click(screen.getByTitle("Notes/Second/Rome.md"));
+	expect(mode().value).toBe("Markdown Preview");
+});
+
+it("groups tab actions and restores focus after keyboard navigation", async () => {
+	const user = setup();
+	await findSource("Second");
+	const active = screen.getByTitle("Notes/Second/Rome.md");
+	await user.click(active);
+	await user.pointer({ target: active, keys: "[MouseRight]" });
+	expect(screen.getByRole("separator")).toBeTruthy();
+	expect(screen.getByRole("menuitem", { name: "Close" }).querySelector("kbd")?.textContent).toBe("Alt+W");
+	await user.keyboard("{ArrowDown}{ArrowDown}");
+	expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Close All" }));
+	await user.keyboard("{End}");
+	expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Reveal in File Explorer" }));
+	await user.keyboard("{Escape}");
+	expect(screen.queryByRole("menu")).toBeNull();
+	expect(document.activeElement).toBe(active);
+});
+
+it("distinguishes duplicate names and identifies the unsaved tab after switching", async () => {
+	const user = setup();
+	appendText(await findSource("Second"), " draft");
+	const first = screen.getByTitle("Notes/First/Rome.md");
+	const second = screen.getByTitle("Notes/Second/Rome.md");
+	expect(first.textContent).toContain("First");
+	expect(second.textContent).toContain("Second");
+	await user.click(first);
+	expect(first.getAttribute("aria-selected")).toBe("true");
+	expect(second.getAttribute("aria-description")).toBe("Unsaved changes");
+	await user.keyboard("{End}");
+	expect(second.getAttribute("aria-selected")).toBe("true");
+	await user.keyboard("{Home}");
+	expect(first.getAttribute("aria-selected")).toBe("true");
+});
+
+it("tracks the caret and counts body words across editor modes", async () => {
+	const user = setup();
+	const body = await findSource("Second");
+	const status = () => screen.getByLabelText("Editor status").textContent;
+	expect(status()).toContain("1 word");
+	await user.type(screen.getByLabelText("Note title"), "My trip");
+	expect(status()).toContain("Title");
+	appendText(body, "\n## Ancient Rome");
+	expect(status()).toContain("Ln 2, Col 16");
+	expect(status()).toContain("3 words");
+	const mode = screen.getByRole("combobox", { name: "Editor mode" });
+	await user.selectOptions(mode, "Text Editor");
+	expect(status()).toContain("3 words");
+	expect(status()).toContain("Text Editor");
+	await user.selectOptions(mode, "Markdown Preview");
+	expect(status()).toBe("3 wordsMarkdown Preview");
+});

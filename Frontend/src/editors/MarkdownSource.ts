@@ -46,6 +46,10 @@ export class MarkdownSource {
 		this.body = this.originalBody.replace(/\r\n?/g, "\n");
 	}
 
+	public reparse(value: string) {
+		return new MarkdownSource(value.replaceAll("\n", this.newline), true);
+	}
+
 	public compose(title: string | null, body: string) {
 		let header = this.header;
 		const newline = this.newline;

@@ -1,8 +1,9 @@
 import { StateEffect, StateField } from "@codemirror/state";
-import { Decoration, type DecorationSet, EditorView } from "@codemirror/view";
+import { Decoration, type DecorationSet, EditorView, lineNumbers } from "@codemirror/view";
 import type { Match } from "../search/SearchQuery";
 import type { EditorManager } from "./EditorManager";
 import { imagePreviews } from "./imagePreviews";
+import { markdownFormatting } from "./markdownFormatting";
 import type { TextDocument } from "./TextDocument";
 
 const highlight = StateEffect.define<DecorationSet>();
@@ -21,15 +22,22 @@ export class SourceBody {
 	private syncing = false;
 
 	constructor(parent: HTMLElement, note: TextDocument, manager: EditorManager,
-		changed: () => void, selected: (text: string) => void, run: (action: () => Promise<unknown>) => void) {
+		changed: () => void, selected: (text: string) => void,
+		position: (value: string) => void, run: (action: () => Promise<unknown>) => void) {
 		const insert = (files: FileList | undefined, position?: number) => {
 			if (!files?.length) return false;
 			run(() => manager.insertImages(note, Array.from(files), position));
 			return true;
 		};
+		function updatePosition(view: EditorView) {
+			const { doc, selection } = view.state;
+			const head = selection.main.head;
+			const line = doc.lineAt(head);
+			position("Ln " + line.number + ", Col " + (head - line.from + 1));
+		}
 		this.view = new EditorView({
 			parent,
-			doc: note.body,
+			doc: note.editorText,
 			extensions: [
 				EditorView.lineWrapping,
 				highlights,
@@ -37,11 +45,15 @@ export class SourceBody {
 				EditorView.theme({
 					"&": { height: "100%" },
 					"&.cm-focused": { outline: "none" },
-					".cm-scroller": { overflow: "auto", font: "14px/1.55 Consolas, monospace" },
+					".cm-scroller": { overflow: "auto", font: note.editor === "Markdown Editor"
+						? "var(--writing-font)" : "14px/1.55 var(--code-font)" },
 					".cm-content": { padding: "16px 18px", caretColor: "var(--text)" },
+					".cm-gutters": { background: "transparent", border: "none", color: "var(--muted)" },
+					".cm-lineNumbers .cm-gutterElement": { minWidth: "42px" },
 					".cm-line": { overflowWrap: "anywhere" },
 				}, { dark: true }),
-				...(note.canInsertImage || note.inserting ? [imagePreviews(note, manager)] : []),
+				note.editor === "Text Editor" ? lineNumbers() : imagePreviews(note, manager),
+				note.isMarkdown ? markdownFormatting(note.raw) : [],
 				EditorView.domEventHandlers({
 					paste: event => insert(event.clipboardData?.files),
 					dragover(event) {
@@ -51,8 +63,9 @@ export class SourceBody {
 					},
 					drop: (event, view) => insert(event.dataTransfer?.files,
 						view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? undefined),
-					focus: () => {
+					focus: (_, view) => {
 						if (!this.syncing) {
+							updatePosition(view);
 							note.select({ field: "body", start: this.selectionStart, end: this.selectionEnd });
 							selected(this.value.slice(this.selectionStart, this.selectionEnd));
 						}
@@ -63,13 +76,19 @@ export class SourceBody {
 					},
 				}),
 				EditorView.updateListener.of(update => {
-					if (this.syncing || (!update.docChanged && !update.selectionSet)) return;
+					if (!update.docChanged && !update.selectionSet) return;
+					updatePosition(update.view);
+					if (this.syncing) return;
 					const { from, to } = update.state.selection.main;
 					if (update.docChanged) {
 						note.edit("body", update.state.doc.toString(), from, to,
 							update.transactions.some(transaction => transaction.isUserEvent("input.type")));
 						changed();
-					} else note.select({ field: "body", start: from, end: to });
+					} else {
+						note.select({ field: "body", start: from, end: to });
+						if (update.startState.doc.lineAt(update.startState.selection.main.from).number !==
+							update.state.doc.lineAt(from).number) changed();
+					}
 					selected(update.state.sliceDoc(from, to));
 				}),
 			],
@@ -82,7 +101,7 @@ export class SourceBody {
 	highlight(matches: Match[], active?: Match) {
 		const ranges = matches.filter(match => match.field === "body" && match.end <= this.view.state.doc.length)
 			.map(match => Decoration.mark({
-				attributes: { style: match === active ? "background:#995522;color:white" : "background:#80662388" },
+				attributes: { style: match === active ? "background:#995522;color:white" : "background:var(--match)" },
 			}).range(match.start, match.end));
 		this.view.dispatch({ effects: highlight.of(Decoration.set(ranges)) });
 		if (active?.field === "body" && active.end <= this.view.state.doc.length)

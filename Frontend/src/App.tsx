@@ -1,5 +1,4 @@
-import { SearchPanel } from "./search/SearchPanel";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { FileSystemApi, type FolderState } from "./api/fileSystemApi";
 import { watchFolder, type FileChange } from "./api/folderNotifications";
 import { FilesApi } from "./api/filesApi";
@@ -11,24 +10,44 @@ import { TextDocument } from "./editors/TextDocument";
 import { ExplorerPanel } from "./ExplorerPanel";
 import { FileExplorerTree } from "./fileExplorer/components/FileExplorerTree";
 import { MainMenu } from "./MainMenu";
+import { ExplorerSearch } from "./search/ExplorerSearch";
 import styles from "./App.module.css";
 
 const api = new FileSystemApi();
 
 function App() {
 	const [showAssets, setShowAssets] = useState(false);
-	const [searching, setSearching] = useState(false);
+	const [query, setQuery] = useState("");
+	const [searchContents, setSearchContents] = useState(false);
 	const searchInput = useRef<HTMLInputElement>(null);
 	function showExplorer() {
-		setSearching(false);
+		setQuery("");
+		setSearchContents(false);
 		setVisible(true);
 	}
 	const [visible, setVisible] = useState(true);
+	const [viewport, setViewport] = useState(window.innerWidth);
+	const overlay = viewport < 500;
+	useEffect(() => {
+		const resize = () => setViewport(window.innerWidth);
+		window.addEventListener("resize", resize);
+		return () => window.removeEventListener("resize", resize);
+	}, []);
 	const [folder, setFolder] = useState<FolderState | null>(null);
 	const [manager, setManager] = useState(() => new EditorManager(new FilesApi("")));
 
+	const activeId = useSyncExternalStore(manager.subscribe, () => manager.active?.id);
+
+	function openNote(id: string, name: string, location?: TextDocument["location"]) {
+		if (!TextDocument.supports(name)) return;
+		manager.open(id, name, location);
+		if (overlay) setVisible(false);
+	}
+
 	function selectFolder(current: FolderState | null, reconnect = false) {
 		if (current?.id !== folder?.id) {
+			setQuery("");
+			setSearchContents(false);
 			const files = new FilesApi(current?.id ?? "");
 			if (reconnect && current && current.path === folder?.path) manager.reconnect(files);
 			else setManager(new EditorManager(files));
@@ -137,11 +156,16 @@ function App() {
 	const create = new Command("New Folder", newFolder, disabled);
 	const open = new Command("Open Folder", () => changeFolder(() => api.open()), disabled, "Ctrl+O");
 	const close = new Command("Close Folder", () => changeFolder(() => api.close()), disabled || !folder);
-	const search = new Command("Search", () => {
-		setSearching(true);
+	function focusSearch(contents: boolean) {
+		setSearchContents(contents);
 		setVisible(true);
-		queueMicrotask(() => searchInput.current?.select());
-	}, false, "Ctrl+Shift+F");
+		queueMicrotask(() => {
+			searchInput.current?.focus();
+			searchInput.current?.select();
+		});
+	}
+	const filter = new Command("Search Explorer", () => focusSearch(false), !folder, "Ctrl+;");
+	const search = new Command("Search Notes", () => focusSearch(true), !folder, "Ctrl+Shift+F");
 	const toggle = new Command(visible ? "Hide Explorer" : "Show Explorer", () => setVisible(!visible), false, "Ctrl+B");
 	const copyFolder = new Command("Copy Folder Path", async () => {
 		try {
@@ -152,7 +176,7 @@ function App() {
 	}, !folder);
 	const openRecent = recent.map((path, index) => new Command(path, () => changeFolder(() => api.openRecent(path)),
 		disabled, undefined, index === 0 ? "Open Recent" : undefined));
-	useLayoutEffect(() => commands.register([open, close, toggle, search, copyFolder]));
+	useLayoutEffect(() => commands.register([open, close, toggle, filter, search, copyFolder]));
 	useEffect(() => {
 		const handle = (event: KeyboardEvent) => commands.handleShortcut(event);
 		window.addEventListener("keydown", handle);
@@ -165,11 +189,13 @@ function App() {
 			<header className={styles.bar}>
 				<img src="/notes.svg" width="18" height="18" alt="" />
 				<MainMenu commands={commands} menus={{
-					File: ["New File", folder ? "New Folder" : create, "Add", open, ...openRecent, "Save", "Save As", "Save All", "Close Tab", "Close All", close],
-					Edit: ["Undo", "Redo", "Cut", "Copy", "Paste", "Select All", "Find", search, "Rename", "Delete", copyFolder],
-					Insert: ["Image"],
-					View: [toggle, new Command(showAssets ? "Hide Asset Folders" : "Show Asset Folders",
-						() => setShowAssets(!showAssets)), "Collapse All"],
+					File: [["New File", folder ? "New Folder" : create, "Add"], [open], openRecent,
+						["Save", "Save As", "Save All"], ["Close Tab", "Close All", close]],
+					Edit: [["Undo", "Redo"], ["Cut", "Copy", "Paste", "Select All"], ["Find", search],
+						["Rename", "Delete", copyFolder]],
+					Insert: [["Image"]],
+					View: [[toggle, filter], [new Command(showAssets ? "Hide Asset Folders" : "Show Asset Folders",
+						() => setShowAssets(!showAssets)), "Collapse All"]],
 				}} />
 				<span className={styles.title}>{title ? `${title} — Notes` : "Notes"}</span>
 				<button className={styles.toggle} aria-label="Toggle Explorer" title="Toggle Explorer"
@@ -182,28 +208,21 @@ function App() {
 				</button>
 			</header>
 			<div className={styles.workspace}>
-				<div className={styles.activity} role="toolbar" aria-label="Sidebar">
-					<button aria-label="File Explorer" title="File Explorer" aria-pressed={visible && !searching}
-						onClick={visible && !searching ? toggle.run : showExplorer}>
-						<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-							<path d="M6 17H3V2h11v3M8 7h8l5 5v10H8z M16 7v5h5" />
-						</svg>
-					</button>
-					<button aria-label="Search" title="Search (Ctrl+Shift+F)" aria-pressed={visible && searching}
-						onClick={visible && searching ? toggle.run : search.run}>
-						<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-							<circle cx="10" cy="10" r="7.5" /><path d="M15.5 15.5 22 22" />
-						</svg>
-					</button>
-				</div>
-				<ExplorerPanel visible={visible} searching={searching}>
+				<ExplorerPanel visible={visible} overlay={overlay} availableWidth={viewport - (overlay ? 40 : 320)}>
 					{warning && <p role="status">{warning}</p>}
 					{connectionError && <p role="status">{connectionError}</p>}
 					{error && <p role="alert">{error}</p>}
 					{folder?.isUnavailable && <p role="alert">Folder unavailable. Waiting for it to return…</p>}
-					<SearchPanel key={folder?.id} root={folder?.isUnavailable ? undefined : folder?.id} manager={manager}
-						revision={generation} parents={parents} input={searchInput} visible={searching} />
-					<div hidden={searching}>
+					{folder && !folder.isUnavailable && <ExplorerSearch root={folder.id} manager={manager} onOpen={openNote}
+						revision={generation} parents={parents} input={searchInput} text={query} change={setQuery}
+						contents={searchContents} setContents={setSearchContents} />}
+					<div hidden={searchContents && !!query} onKeyDown={event => {
+						if (event.key === "Escape" && query && !event.defaultPrevented &&
+							event.target instanceof HTMLElement && event.target.closest("[role=treeitem]")) {
+							setQuery("");
+							searchInput.current?.focus();
+						}
+					}}>
 						{!folder && !loading && name === null && (
 							<div className={styles.empty}>
 								<p>No folder open</p>
@@ -223,11 +242,9 @@ function App() {
 							</form>
 						)}
 						{folder && !folder.isUnavailable && (
-							<FileExplorerTree showAssets={showAssets} commands={commands} show={showExplorer} key={folder.id} folder={folder} revision={generation} parents={parents}
+							<FileExplorerTree activeId={activeId} filter={searchContents ? "" : query} showAssets={showAssets} commands={commands} show={showExplorer} key={folder.id} folder={folder} revision={generation} parents={parents}
 								onRecycle={id => manager.recycle(id)}
-								onOpen={(id, name) => {
-									if (TextDocument.supports(name)) manager.open(id, name);
-								}} />
+								onOpen={openNote} />
 						)}
 					</div>
 				</ExplorerPanel>

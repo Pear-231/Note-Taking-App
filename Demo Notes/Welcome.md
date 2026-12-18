@@ -13,6 +13,14 @@ title: Welcome to Notes
 - Compare it with Journal → Weekend.md. Its missing picture uses an old folder name.
 - Try looking for "Forum" in the notes and "Weekend" in the file tree.
 
+## Try the three views
+
+Click this paragraph in **Markdown Editor** to see the formatting marks. Change *this phrase*, then click another paragraph.
+
+Choose **Text Editor** at the top right to see the whole file, including the title. Switch to **Markdown Preview** to read your changes before saving.
+
+> All three views share one draft. Press `Ctrl+S` to save it.
+
 ## Try recovery in the demo
 
 1. Choose View → Show Asset Folders. Expand Travel → Rome → Weekend.assets to see the three route images.
