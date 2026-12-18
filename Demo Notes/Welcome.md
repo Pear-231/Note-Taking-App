@@ -12,3 +12,11 @@ title: Welcome to Notes
 - Open Travel → Rome → Weekend.md for three illustrated routes.
 - Compare it with Journal → Weekend.md. Its missing picture uses an old folder name.
 - Try looking for "Forum" in the notes and "Weekend" in the file tree.
+
+## Try recovery in the demo
+
+1. Choose View → Show Asset Folders. Expand Travel → Rome → Weekend.assets to see the three route images.
+2. Edit Travel → Rome → Weekend.md without saving. Right-click the note in the tree and choose Delete.
+3. Confirm, then choose Save to keep the edit in the recycled copy. Discard keeps the last saved version. Cancel leaves the note open.
+4. In the Windows Recycle Bin, check the original location against the temporary demo path printed in the terminal. Restore both Weekend.md and Weekend.assets from Travel → Rome.
+5. Reopen the note in this demo session and check the pictures. Searching for "Janiculum" should find the restored note.
