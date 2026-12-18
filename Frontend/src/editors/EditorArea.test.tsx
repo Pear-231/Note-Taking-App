@@ -127,6 +127,24 @@ it("restores the edited field with per-tab undo and redo after switching", async
 	expect(screen.getByDisplayValue("Rome")).toBeTruthy();
 });
 
+it("reveals Markdown in the active list item while formatting neighbouring blocks", async () => {
+	setup();
+	const control = await findSource("Second");
+	const editor = EditorView.findFromDOM(control.closest<HTMLElement>(".cm-editor")!)!;
+	const text = "- **First**\n- **Second**\n\n~~Done~~";
+	act(() => editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: text } }));
+	act(() => editor.dispatch({ selection: { anchor: 5 } }));
+	act(() => editor.focus());
+	await vi.waitFor(() => {
+		const lines = control.querySelectorAll(".cm-line");
+		expect(lines[0].textContent).toContain("**First**");
+		expect(lines[1].textContent).not.toContain("**");
+		expect(lines[3].textContent).not.toContain("~~");
+	});
+	expect(editor.state.doc.toString()).toBe(text);
+	expect(editor.state.selection.main.head).toBe(5);
+});
+
 it("previews local images only and lets the writer repair an outdated folder name", async () => {
 	const user = setup();
 	appendText(await findSource("Second"), "\n![a](Old.assets/test.gif)\n![b](https://example.org/b.jpg)\n![c](c.webp)\n`![d](d.jpg)`");

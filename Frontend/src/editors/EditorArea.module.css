@@ -12,6 +12,7 @@
 }
 
 .editor {
+	--note-width: 47rem;
 	position: relative;
 	display: flex;
 	flex-direction: column;
@@ -140,7 +141,7 @@
 	border: 0;
 	color: var(--text);
 	font: 600 21px/1.4 var(--ui-font);
-	width: min(900px, calc(100% - 44px));
+	width: min(var(--note-width), calc(100% - 36px));
 	margin: 16px auto 0;
 	padding: 0;
 	min-width: 0;
@@ -254,7 +255,7 @@
 }
 
 .source[data-writing="true"] :global(.cm-content) {
-	max-width: 944px;
+	max-width: calc(var(--note-width) + 36px);
 	min-width: 0;
 	margin: 0 auto;
 }
@@ -267,7 +268,7 @@
 }
 
 .preview > div {
-	max-width: 900px;
+	max-width: var(--note-width);
 	margin: auto;
 	font: var(--writing-font);
 }
