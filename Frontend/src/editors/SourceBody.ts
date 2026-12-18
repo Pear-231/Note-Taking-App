@@ -1,5 +1,5 @@
 import { StateEffect, StateField } from "@codemirror/state";
-import { Decoration, type DecorationSet, EditorView, lineNumbers } from "@codemirror/view";
+import { Decoration, type DecorationSet, EditorView, highlightActiveLine, highlightActiveLineGutter, lineNumbers } from "@codemirror/view";
 import type { Match } from "../search/SearchQuery";
 import type { EditorManager } from "./EditorManager";
 import { imagePreviews } from "./imagePreviews";
@@ -21,7 +21,7 @@ export class SourceBody {
 	readonly view: EditorView;
 	private syncing = false;
 
-	constructor(parent: HTMLElement, note: TextDocument, manager: EditorManager,
+	constructor(parent: HTMLElement, private readonly note: TextDocument, manager: EditorManager,
 		changed: () => void, selected: (text: string) => void,
 		position: (value: string) => void, run: (action: () => Promise<unknown>) => void) {
 		const insert = (files: FileList | undefined, position?: number) => {
@@ -52,7 +52,9 @@ export class SourceBody {
 					".cm-lineNumbers .cm-gutterElement": { minWidth: "42px" },
 					".cm-line": { overflowWrap: "anywhere" },
 				}, { dark: true }),
-				note.editor === "Text Editor" ? lineNumbers() : imagePreviews(note, manager),
+				note.editor === "Text Editor"
+					? [lineNumbers(), highlightActiveLine(), highlightActiveLineGutter()]
+					: imagePreviews(note, manager),
 				note.isMarkdown ? markdownFormatting(note.raw) : [],
 				EditorView.domEventHandlers({
 					paste: event => insert(event.clipboardData?.files),
@@ -66,7 +68,7 @@ export class SourceBody {
 					focus: (_, view) => {
 						if (!this.syncing) {
 							updatePosition(view);
-							note.select({ field: "body", start: this.selectionStart, end: this.selectionEnd });
+							this.rememberSelection(view);
 							selected(this.value.slice(this.selectionStart, this.selectionEnd));
 						}
 					},
@@ -83,9 +85,10 @@ export class SourceBody {
 					if (update.docChanged) {
 						note.edit("body", update.state.doc.toString(), from, to,
 							update.transactions.some(transaction => transaction.isUserEvent("input.type")));
+						this.rememberSelection(update.view);
 						changed();
 					} else {
-						note.select({ field: "body", start: from, end: to });
+						this.rememberSelection(update.view);
 						if (update.startState.doc.lineAt(update.startState.selection.main.from).number !==
 							update.state.doc.lineAt(from).number) changed();
 					}
@@ -93,9 +96,20 @@ export class SourceBody {
 				}),
 			],
 		});
-		this.setSelectionRange(note.selectionStart, note.selectionEnd);
+		this.restoreSelection(note);
 		this.view.scrollDOM.scrollTop = note.scrollTop;
 		this.view.scrollDOM.scrollLeft = note.scrollLeft;
+	}
+
+	private rememberSelection(view: EditorView) {
+		const { anchor, head, from, to } = view.state.selection.main;
+		this.note.select({ field: "body", start: from, end: to, backwards: anchor > head });
+	}
+
+	restoreSelection(note: TextDocument) {
+		const { selectionStart, selectionEnd, selectionBackwards } = note;
+		this.setSelectionRange(selectionBackwards ? selectionEnd : selectionStart,
+			selectionBackwards ? selectionStart : selectionEnd, note.editorText);
 	}
 
 	highlight(matches: Match[], active?: Match) {

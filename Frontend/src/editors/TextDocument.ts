@@ -3,7 +3,7 @@ import { MarkdownSource } from "./MarkdownSource";
 
 export type EditorMode = "Text Editor" | "Markdown Editor" | "Markdown Preview";
 export type Field = "title" | "body";
-type Selection = { field: Field; start: number; end: number };
+type Selection = { field: Field; start: number; end: number; backwards?: boolean };
 type Snapshot = Selection & { source: MarkdownSource; raw: boolean; title: string | null; body: string };
 
 export class TextDocument {
@@ -39,6 +39,7 @@ export class TextDocument {
 	public scrollLeft = 0;
 	public selectionStart = 0;
 	public selectionEnd = 0;
+	public selectionBackwards = false;
 	public titleStart = 0;
 	public titleEnd = 0;
 	public location?: Selection;
@@ -68,7 +69,7 @@ export class TextDocument {
 		const header = this.text.replace(/\r\n?/g, "\n").length - this.body.length;
 		const offset = this.raw ? header : -header;
 		this.select({ field: "body", start: Math.max(0, this.selectionStart + offset),
-			end: Math.max(0, this.selectionEnd + offset) });
+			end: Math.max(0, this.selectionEnd + offset), backwards: this.selectionBackwards });
 	}
 
 	public get text() {
@@ -89,7 +90,7 @@ export class TextDocument {
 		return location;
 	}
 
-	public select({ field, start, end }: Selection) {
+	public select({ field, start, end, backwards = false }: Selection) {
 		this.field = field;
 		if (field === "title") {
 			this.titleStart = start;
@@ -97,13 +98,15 @@ export class TextDocument {
 		} else {
 			this.selectionStart = start;
 			this.selectionEnd = end;
+			this.selectionBackwards = backwards;
 		}
 	}
 
 	private snapshot(field: Field): Snapshot {
 		const start = field === "body" ? this.selectionStart : this.titleStart;
 		const end = field === "body" ? this.selectionEnd : this.titleEnd;
-		return { source: this.source, raw: this.raw, title: this.title, body: this.body, field, start, end };
+		return { source: this.source, raw: this.raw, title: this.title, body: this.body, field, start, end,
+			backwards: field === "body" && this.selectionBackwards };
 	}
 
 	public edit(field: Field, value: string, start: number, end: number, typing = false) {

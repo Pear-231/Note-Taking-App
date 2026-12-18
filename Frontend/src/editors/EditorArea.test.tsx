@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { appendText, findSource, source } from "./editorTest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { EditorView } from "@codemirror/view";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { FilesApi } from "../api/filesApi";
 import { EditorArea } from "./EditorArea";
 import { EditorManager } from "./EditorManager";
+import { appendText, findSource, source } from "./editorTest";
 
 afterEach(cleanup);
 
@@ -38,6 +39,18 @@ it("switches by keyboard and returns to the previous tab after a middle click", 
 	await user.pointer({ target: screen.getByTitle("Notes/First/Rome.md"), keys: "[MouseMiddle]" });
 	expect(source("Second")).toBeTruthy();
 	expect(screen.getAllByRole("tab")).toHaveLength(1);
+});
+
+it("restores the active end of a backwards selection when returning to the Text Editor", async () => {
+	const user = setup();
+	await findSource("Second");
+	await user.selectOptions(screen.getByRole("combobox", { name: "Editor mode" }), "Text Editor");
+	const editor = () => EditorView.findFromDOM(source("Second").closest<HTMLElement>(".cm-editor")!)!;
+	act(() => editor().dispatch({ selection: { anchor: 5, head: 1 } }));
+	await user.click(screen.getByTitle("Notes/First/Rome.md"));
+	await user.click(screen.getByTitle("Notes/Second/Rome.md"));
+	expect(editor().state.selection.main).toMatchObject({ anchor: 5, head: 1 });
+	expect(screen.getByText("Ln 1, Col 2")).toBeTruthy();
 });
 
 it("closes tabs to the right of the clicked tab", async () => {

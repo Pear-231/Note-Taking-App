@@ -244,6 +244,15 @@
 	padding: 2px;
 }
 
+.source[data-writing="false"] :global(.cm-activeLine),
+.source[data-writing="false"] :global(.cm-activeLineGutter) {
+	background-color: var(--border);
+}
+
+.source[data-writing="false"] :global(.cm-activeLineGutter) {
+	color: var(--text);
+}
+
 .source[data-writing="true"] :global(.cm-content) {
 	max-width: 944px;
 	min-width: 0;

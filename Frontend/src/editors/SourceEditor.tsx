@@ -49,7 +49,7 @@ export function SourceEditor({ document, manager, commands, changed, run }: Prop
 		const source = body.current;
 		source?.view.contentDOM.setAttribute("aria-label", document.name);
 		if (source && source.value !== document.editorText) {
-			source.setSelectionRange(document.selectionStart, document.selectionEnd, document.editorText);
+			source.restoreSelection(document);
 		}
 		if (!restore.current) return;
 		restore.current = false;
@@ -58,9 +58,13 @@ export function SourceEditor({ document, manager, commands, changed, run }: Prop
 		if (!element) return;
 		const start = isTitle ? document.titleStart : document.selectionStart;
 		const end = isTitle ? document.titleEnd : document.selectionEnd;
-		element.focus();
-		element.setSelectionRange(start, end);
-		document.select({ field: isTitle ? "title" : "body", start, end });
+		if (element instanceof SourceBody) {
+			element.restoreSelection(document);
+			element.focus();
+		} else {
+			element.focus();
+			element.setSelectionRange(start, end);
+		}
 	});
 
 	useLayoutEffect(() => {
