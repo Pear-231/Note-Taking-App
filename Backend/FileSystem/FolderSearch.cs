@@ -2,11 +2,12 @@ namespace Backend.FileSystem
 {
     public class FolderSearch(ActiveFolder folder, FileSystemService files)
     {
-        public record Entry(Guid Id, Guid? Parent, string Name, string Relative, bool IsFolder, string? Text);
+        public record Entry(Guid Id, Guid? Parent, string Name, string Relative, bool IsFolder, string? Text, bool IsAsset);
         public record Results(List<Entry> Entries, int Skipped);
 
-        public Results Read(Guid rootId, string? query, CancellationToken cancellation)
+        public Results Read(Guid rootId, string? query, CancellationToken cancellation, bool showAssets = false)
         {
+            showAssets &= query == null;
             var root = folder.WithRoot(rootId, directory => directory);
             var pending = new Stack<Guid?>();
             pending.Push(null);
@@ -20,7 +21,7 @@ namespace Backend.FileSystem
                 {
                     if (folder.Find(parent) is not DirectoryInfo directory)
                         continue;
-                    children = files.GetChildren(directory).ToArray();
+                    children = files.GetChildren(directory, showAssets).ToArray();
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
@@ -59,7 +60,7 @@ namespace Backend.FileSystem
                             skipped++;
                         }
                     }
-                    entries.Add(new Entry(id, parent, item.Name, relative, directory, text));
+                    entries.Add(new Entry(id, parent, item.Name, relative, directory, text, showAssets && folder.IsAsset(item)));
                 }
             }
             return folder.WithRoot(rootId, _ => new Results(entries, skipped));

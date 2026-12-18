@@ -94,3 +94,11 @@
 .filter {
 	padding: 0 6px 6px;
 }
+
+.treeButton[data-asset="true"] .name {
+	color: var(--muted);
+}
+
+.treeButton[data-asset="true"] svg {
+	opacity: .6;
+}

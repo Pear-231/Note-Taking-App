@@ -7,14 +7,15 @@ export type Entry = {
 	name: string;
 	relative: string;
 	isFolder: boolean;
+	isAsset?: boolean;
 	text: string | null;
 };
 
 type Results = { entries: Entry[]; skipped: number };
 const client = new HttpClient();
 
-export function useFolderEntries(root: string | undefined, revision: number, parents?: string[] | null, query?: string) {
-	const url = root ? `/api/files/${root}/search` + (query ? "?" + new URLSearchParams({ query }) : "") : "";
+export function useFolderEntries(root: string | undefined, revision: number, parents?: string[] | null, query?: string, showAssets = false) {
+	const url = root ? `/api/files/${root}/search` + (query ? "?" + new URLSearchParams({ query }) : showAssets ? "?showAssets=true" : "") : "";
 	const [response, setResponse] = useState<{ url: string; version?: number; data?: Results; error?: string }>();
 	useEffect(() => {
 		if (!url) return;

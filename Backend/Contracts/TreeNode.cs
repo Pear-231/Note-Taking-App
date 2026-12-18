@@ -12,6 +12,7 @@
         public string Id { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public TreeNodeType TreeNodeType { get; set; }
+        public bool IsAsset { get; set; }
         public bool HasChildren { get; set; }
 
         public static TreeNode Create(Guid folderId, string? folderName, bool hasChildren)

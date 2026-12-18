@@ -149,7 +149,7 @@ namespace Backend.Controllers
         public object GetPath(Guid rootId, Guid id) =>
             folder.WithRoot(rootId, root =>
             {
-                var path = folder.Require(id).FullName;
+                var path = folder.Find(id)?.FullName ?? throw new IOException("This item is no longer available.");
                 return new { path, relative = Path.GetRelativePath(root.FullName, path) };
             });
 

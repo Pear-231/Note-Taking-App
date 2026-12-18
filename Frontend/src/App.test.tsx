@@ -375,3 +375,38 @@ it("filters unopened folders and returns to a collapsed tree", async () => {
 	await screen.findByRole("treeitem", { name: "History" });
 	expect(screen.queryByRole("treeitem", { name: child.name })).toBeNull();
 });
+
+it("shows managed folders and their files on request and keeps them read-only", async () => {
+	const user = userEvent.setup();
+	const note = { id: "note", name: "Trip.md", treeNodeType: "Note" };
+	const assets = { id: "assets", name: "Trip.assets", treeNodeType: "Folder", isFolder: true, hasChildren: true, isAsset: true };
+	const image = { id: "image", name: "Map.png", treeNodeType: "Note", isAsset: true, parent: assets.id };
+	vi.stubGlobal("fetch", async (url: string) => {
+		if (url.endsWith("/recent")) return Response.json({ paths: [] });
+		if (url === "/api/filesystem") return Response.json({ id: "1", path: "Notes" });
+		const visible = url.includes("showAssets=true");
+		if (url.includes("/search")) return Response.json({ entries: visible ? [assets, image, note] : [note] });
+		if (url.includes("parentId=assets")) return Response.json(visible ? [image] : []);
+		return Response.json(visible ? [assets, note] : [note]);
+	});
+	render(<App />);
+	await screen.findByRole("treeitem", { name: note.name });
+	expect(screen.queryByText(assets.name)).toBeNull();
+	await user.click(screen.getByText("View"));
+	await user.click(screen.getByText("Show Asset Folders"));
+	const folder = await screen.findByRole("treeitem", { name: assets.name });
+	expect(folder.dataset.asset).toBe("true");
+	await user.click(folder);
+	const file = await screen.findByRole("treeitem", { name: image.name });
+	expect(file.dataset.asset).toBe("true");
+	await user.pointer({ keys: "[MouseRight]", target: file });
+	for (const name of ["Cut", "Rename", "Delete"])
+		expect(screen.getByRole("menuitem", { name }).hasAttribute("disabled")).toBe(true);
+	await user.keyboard("{Escape}");
+	await user.type(screen.getByLabelText("Filter files and folders"), "Map");
+	await screen.findByRole("treeitem", { name: image.name });
+	await user.click(screen.getByText("View"));
+	await user.click(screen.getByText("Hide Asset Folders"));
+	await screen.findByText("No matching files or folders");
+	expect(screen.queryByText(image.name)).toBeNull();
+});

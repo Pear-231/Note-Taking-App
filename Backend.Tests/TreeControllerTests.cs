@@ -39,6 +39,8 @@ namespace Backend.Tests
             File.WriteAllText(Path.Combine(projects.FullName, "Draft.md"), "");
             File.WriteAllText(Path.Combine(_root.FullName, "Ideas.md"), "");
             File.WriteAllText(Path.Combine(_root.FullName, "Agenda.md"), "");
+            var assets = _root.CreateSubdirectory("Ideas.assets");
+            File.WriteAllText(Path.Combine(assets.CreateSubdirectory("Maps").FullName, "Map.png"), "");
             _factory.Services.GetRequiredService<ActiveFolder>().Open(_root.FullName);
 
             var root = await _client.GetFromJsonAsync<Node[]>("/api/tree/nodes/children");
@@ -125,6 +127,27 @@ namespace Backend.Tests
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         }
 
-        private record Node(Guid Id, string Name, string TreeNodeType, bool HasChildren);
+        [Test]
+        public async Task ManagedAssetsAreOptionalAndProtectedAtEveryLevel()
+        {
+            const string url = "/api/tree/nodes/children?showAssets=true";
+            var nodes = await _client.GetFromJsonAsync<Node[]>(url);
+            var assets = nodes!.Single(node => node.Name == "Ideas.assets");
+            var maps = (await _client.GetFromJsonAsync<Node[]>($"{url}&parentId={assets.Id}"))!.Single();
+            var image = (await _client.GetFromJsonAsync<Node[]>($"{url}&parentId={maps.Id}"))!.Single();
+            var folder = _factory.Services.GetRequiredService<ActiveFolder>();
+            foreach (var node in new[] { assets, maps, image })
+            {
+                Assert.That(node.IsAsset, Is.True);
+                Assert.Throws<IOException>(() => folder.Require(node.Id));
+            }
+            Assert.That(await _client.GetFromJsonAsync<Node[]>($"/api/tree/nodes/children?parentId={maps.Id}"), Is.Empty);
+            var search = new FolderSearch(folder, new FileSystemService());
+            var id = folder.Current!.Id;
+            Assert.That(search.Read(id, null, default, true).Entries.Count(entry => entry.IsAsset), Is.EqualTo(3));
+            Assert.That(search.Read(id, "Maps", default, true).Entries.Any(entry => entry.IsAsset), Is.False);
+        }
+
+        private record Node(Guid Id, string Name, string TreeNodeType, bool HasChildren, bool IsAsset = false);
     }
 }

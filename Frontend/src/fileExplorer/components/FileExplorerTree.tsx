@@ -13,6 +13,7 @@ import { FileExplorerTreeBuilder } from "../fileExplorerTreeBuilder";
 import styles from "./FileExplorerTree.module.css";
 
 type ExplorerProps = {
+	showAssets?: boolean;
 	commands?: CommandService;
 	show?: () => void;
 	folder?: FolderState;
@@ -24,7 +25,7 @@ export function FileExplorerTree({ revision = 0, ...props }: ExplorerProps & { r
 	const [expandedItems, setExpandedItems] = useState([FileExplorerTreeBuilder.rootNodeId]);
 
 	const [filter, setFilter] = useState("");
-	const response = useFolderEntries(filter ? props.folder?.id : undefined, revision, props.parents);
+	const response = useFolderEntries(filter ? props.folder?.id : undefined, revision, props.parents, undefined, props.showAssets);
 	const entries = response?.data?.entries;
 	const result = useMemo(() => entries && FileExplorerTreeBuilder.filter(entries, filter), [entries, filter]);
 	return <>
@@ -33,7 +34,7 @@ export function FileExplorerTree({ revision = 0, ...props }: ExplorerProps & { r
 				value={filter} onChange={event => setFilter(event.target.value)}
 				onKeyDown={event => { if (event.key === "Escape") setFilter(""); }} />
 		</div>}
-		{!filter ? <Tree {...props} key={revision} expandedItems={expandedItems} setExpandedItems={setExpandedItems} />
+		{!filter ? <Tree {...props} key={`${revision}:${props.showAssets}`} expandedItems={expandedItems} setExpandedItems={setExpandedItems} />
 			: !result ? <p role="status">{response?.error ?? "Filtering…"}</p>
 			: result.empty ? <p role="status">No matching files or folders</p>
 			: <FilteredTree {...props} key={`${response?.version}:${filter}`} parents={null} result={result} />}
@@ -66,8 +67,8 @@ function Tree(props: TreeProps) {
 	return <TreeItems {...props} onError={setError} />;
 }
 
-function TreeItems({ builder, commands, show, folder, onOpen, parents, expandedItems, setExpandedItems, onError }: TreeProps & { onError: (message: string) => void }) {
-	const fileExplorerTreeBuilder = useMemo(() => builder ?? new FileExplorerTreeBuilder(), [builder]);
+function TreeItems({ builder, showAssets, commands, show, folder, onOpen, parents, expandedItems, setExpandedItems, onError }: TreeProps & { onError: (message: string) => void }) {
+	const fileExplorerTreeBuilder = useMemo(() => builder ?? new FileExplorerTreeBuilder(showAssets), [builder, showAssets]);
 
 	const [focused, setFocused] = useState<string | null>(null);
 	useEffect(() => {
@@ -97,7 +98,7 @@ function TreeItems({ builder, commands, show, folder, onOpen, parents, expandedI
 		setExpandedItems,
 		rootItemId: FileExplorerTreeBuilder.rootNodeId,
 		onPrimaryAction: item => {
-			if (!item.isFolder() && !item.isLoading()) onOpen?.(item.getId(), item.getItemName());
+			if (!item.isFolder() && !item.isLoading() && !item.getItemData().isAsset) onOpen?.(item.getId(), item.getItemName());
 		},
 		getItemName: (item) => item.getItemData().name,
 		isItemFolder: (item) => item.getId() === FileExplorerTreeBuilder.rootNodeId || item.getItemData().isFolder(),
@@ -238,7 +239,7 @@ function TreeItems({ builder, commands, show, folder, onOpen, parents, expandedI
 			await navigator.clipboard.writeText(relative ? path.relative : path.path);
 		};
 		const parent = destination(id);
-		const blocked = saving || adding || !!editing;
+		const blocked = saving || adding || !!editing || !!(id && tree.getItemInstance(id).getItemData()?.isAsset);
 		const inactive = blocked || (!context && !focused);
 		const create = !id || tree.getItemInstance(id).isFolder();
 		return {
@@ -288,6 +289,7 @@ function TreeItems({ builder, commands, show, folder, onOpen, parents, expandedI
 					{editing?.renameId !== item.getId() && (
 						<button
 							{...item.getProps()}
+							data-asset={item.getItemData()?.isAsset}
 							data-cut={cutId === item.getId()}
 							data-id={item.getId()}
 							className={styles.treeButton}

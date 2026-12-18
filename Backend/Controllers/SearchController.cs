@@ -8,7 +8,7 @@ namespace Backend.Controllers
     public class SearchController(FolderSearch search) : ControllerBase
     {
         [HttpGet]
-        public FolderSearch.Results Search(Guid rootId, string? query, CancellationToken cancellation) =>
-            search.Read(rootId, query, cancellation);
+        public FolderSearch.Results Search(Guid rootId, string? query, CancellationToken cancellation, bool showAssets = false) =>
+            search.Read(rootId, query, cancellation, showAssets);
     }
 }

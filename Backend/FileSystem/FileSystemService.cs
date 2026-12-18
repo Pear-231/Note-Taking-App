@@ -2,18 +2,18 @@ namespace Backend.FileSystem
 {
     public class FileSystemService
     {
-        public IEnumerable<FileSystemInfo> GetChildren(DirectoryInfo folder)
+        public IEnumerable<FileSystemInfo> GetChildren(DirectoryInfo folder, bool showAssets = false)
         {
-            return Enumerate(folder)
+            return Enumerate(folder, showAssets)
                 .OrderBy(item => item is FileInfo)
                 .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase);
         }
 
-        public bool HasChildren(DirectoryInfo folder)
+        public bool HasChildren(DirectoryInfo folder, bool showAssets = false)
         {
             try
             {
-                return Enumerate(folder).Any();
+                return Enumerate(folder, showAssets).Any();
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
@@ -21,15 +21,18 @@ namespace Backend.FileSystem
             }
         }
 
-        private static IEnumerable<FileSystemInfo> Enumerate(DirectoryInfo folder)
+        internal static bool IsAssetFolder(FileSystemInfo item) =>
+            item is DirectoryInfo && item.Name.EndsWith(".assets", StringComparison.OrdinalIgnoreCase)
+            && File.Exists(Path.ChangeExtension(item.FullName, ".md"));
+
+        private static IEnumerable<FileSystemInfo> Enumerate(DirectoryInfo folder, bool showAssets = false)
         {
             foreach (var item in folder.EnumerateFileSystemInfos())
             {
                 if (item.Attributes.HasFlag(FileAttributes.ReparsePoint))
                     continue;
 
-                if (item is DirectoryInfo && item.Name.EndsWith(".assets", StringComparison.OrdinalIgnoreCase)
-                    && File.Exists(Path.ChangeExtension(item.FullName, ".md")))
+                if (!showAssets && IsAssetFolder(item))
                     continue;
 
                 yield return item;

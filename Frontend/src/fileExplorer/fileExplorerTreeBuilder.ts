@@ -13,8 +13,8 @@ export class FileExplorerTreeBuilder {
 	public static readonly loadingNodeName = "Loading...";
 	public static readonly rootNode = FileExplorerTreeNode.create(FileExplorerTreeBuilder.rootNodeId, "", TreeNodeType.Unknown, true);
 
-	public constructor() {
-		this.fileExplorerApi = new FileExplorerApi();
+	public constructor(showAssets = false) {
+		this.fileExplorerApi = new FileExplorerApi(showAssets);
 		this.nodeLookup.set(FileExplorerTreeBuilder.rootNodeId, FileExplorerTreeBuilder.rootNode);
 	}
 
@@ -34,7 +34,7 @@ export class FileExplorerTreeBuilder {
 			if (entry.isFolder) children.set(entry.id, []);
 			children.get(entry.parent ?? this.rootNodeId)?.push(entry.id);
 			builder.nodeLookup.set(entry.id, FileExplorerTreeNode.create(entry.id, entry.name,
-				entry.isFolder ? TreeNodeType.Folder : TreeNodeType.Note, entry.isFolder));
+				entry.isFolder ? TreeNodeType.Folder : TreeNodeType.Note, entry.isFolder, entry.isAsset));
 		}
 		for (const [id, ids] of children) builder.childrenByNodeId.set(id, ids);
 		return { builder, expanded: [...children.keys()], empty: !included.size };

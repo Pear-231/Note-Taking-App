@@ -16,6 +16,7 @@ import styles from "./App.module.css";
 const api = new FileSystemApi();
 
 function App() {
+	const [showAssets, setShowAssets] = useState(false);
 	const [searching, setSearching] = useState(false);
 	const searchInput = useRef<HTMLInputElement>(null);
 	function showExplorer() {
@@ -167,7 +168,8 @@ function App() {
 					File: ["New File", folder ? "New Folder" : create, "Add", open, ...openRecent, "Save", "Save As", "Save All", "Close Tab", "Close All", close],
 					Edit: ["Undo", "Redo", "Cut", "Copy", "Paste", "Select All", "Find", search, "Rename", "Delete", copyFolder],
 					Insert: ["Image"],
-					View: [toggle, "Collapse All"],
+					View: [toggle, new Command(showAssets ? "Hide Asset Folders" : "Show Asset Folders",
+						() => setShowAssets(!showAssets)), "Collapse All"],
 				}} />
 				<span className={styles.title}>{title ? `${title} — Notes` : "Notes"}</span>
 				<button className={styles.toggle} aria-label="Toggle Explorer" title="Toggle Explorer"
@@ -221,7 +223,7 @@ function App() {
 							</form>
 						)}
 						{folder && !folder.isUnavailable && (
-							<FileExplorerTree commands={commands} show={showExplorer} key={folder.id} folder={folder} revision={generation} parents={parents}
+							<FileExplorerTree showAssets={showAssets} commands={commands} show={showExplorer} key={folder.id} folder={folder} revision={generation} parents={parents}
 								onOpen={(id, name) => {
 									if (TextDocument.supports(name)) manager.open(id, name);
 								}} />

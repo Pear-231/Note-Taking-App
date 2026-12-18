@@ -70,11 +70,22 @@ namespace Backend.FileSystem
             }
         }
 
+        internal bool IsAsset(FileSystemInfo item)
+        {
+            var directory = item as DirectoryInfo ?? ((FileInfo)item).Directory;
+            while (directory != null && directory.FullName != _root?.FullName)
+            {
+                if (FileSystemService.IsAssetFolder(directory))
+                    return true;
+                directory = directory.Parent;
+            }
+            return false;
+        }
+
         public FileSystemInfo Require(Guid id)
         {
             var item = Find(id) ?? throw new IOException("This item is no longer available.");
-            if (item is DirectoryInfo && item.Name.EndsWith(".assets", StringComparison.OrdinalIgnoreCase)
-                && File.Exists(Path.ChangeExtension(item.FullName, ".md")))
+            if (IsAsset(item))
                 throw new IOException("Manage attachments through their note.");
             return item;
         }
