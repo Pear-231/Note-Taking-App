@@ -410,3 +410,36 @@ it("shows managed folders and their files on request and keeps them read-only", 
 	await screen.findByText("No matching files or folders");
 	expect(screen.queryByText(image.name)).toBeNull();
 });
+
+it("refreshes search and FileExplorer when a recycled folder returns with new IDs", async () => {
+	const user = userEvent.setup();
+	const root = { id: "1", path: "Notes", revision: 0, isUnavailable: false };
+	let present = true;
+	vi.stubGlobal("fetch", async (url: string) => {
+		if (url.endsWith("/recent")) return Response.json({ paths: [] });
+		if (url === "/api/filesystem") return Response.json(root);
+		const folder = { id: "history" + root.revision, name: "History", treeNodeType: "Folder", hasChildren: true };
+		const note = { id: "rome" + root.revision, name: "Rome.md", relative: "History/Rome.md", text: "Forum", treeNodeType: "Note" };
+		if (url.includes("/search?")) return Response.json({ entries: present ? [note] : [], skipped: 0 });
+		return Response.json(present ? [url.includes("parentId") ? note : folder] : []);
+	});
+	function notify(exists: boolean) {
+		present = exists;
+		root.revision++;
+		act(() => vi.mocked(watchFolder).mock.calls.at(-1)![0]({ ...root }, ["root"], [{ relative: "History" }]));
+	}
+	render(<App />);
+	await screen.findByRole("treeitem", { name: "History" });
+	await user.click(screen.getByRole("button", { name: "Search" }));
+	await user.type(screen.getByLabelText("Search notes"), "Forum");
+	await screen.findByText("1 matching file");
+	notify(false);
+	await screen.findByText("No matches");
+	await waitFor(() => expect(screen.queryByTitle("History")).toBeNull());
+	notify(true);
+	await screen.findByText("1 matching file");
+	await user.click(screen.getByRole("button", { name: "File Explorer" }));
+	await user.click(await screen.findByRole("treeitem", { name: "History" }));
+	const restored = await screen.findByRole("treeitem", { name: "Rome.md" });
+	expect(restored.dataset.id).toBe("rome2");
+});

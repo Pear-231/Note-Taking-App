@@ -179,3 +179,21 @@ it("keeps drafts after cancellation, failed saves and failed recycling", async (
 	}
 	expect(manager.documents).toHaveLength(0);
 });
+
+it("retains edits made while Windows is recycling a file", async () => {
+	const files = new FilesApi("root");
+	vi.spyOn(files, "read").mockResolvedValue({ id: "a", name: "A.md", path: "A.md", relative: "A.md", text: "Initial" });
+	vi.spyOn(files, "getPath").mockResolvedValue({ path: "A.md", relative: "A.md" });
+	let finish!: (result: boolean) => void;
+	const recycle = vi.spyOn(files, "recycle").mockReturnValue(new Promise(resolve => { finish = resolve; }));
+	const manager = new EditorManager(files);
+	manager.open("a", "A.md");
+	await vi.waitFor(() => expect(manager.active?.loaded).toBe(true));
+	const pending = manager.recycle("a");
+	await vi.waitFor(() => expect(recycle).toHaveBeenCalled());
+	manager.active!.edit("body", "Late edit", 9, 9);
+	finish(true);
+	await pending;
+	expect(manager.active?.text).toBe("Late edit");
+	expect(manager.active?.dirty).toBe(true);
+});
